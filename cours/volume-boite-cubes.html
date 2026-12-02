@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La boîte de cubes – volume du pavé droit</title>
+<style>
+  :root { --bleu:#1f3a5f; --accent:#2457a6; --ligne:#dce1ea; --gris:#4a5568; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f4f6fa; color:#1b2230; font-family:"Segoe UI", Arial, sans-serif; }
+  .retour { display:inline-block; margin:16px 0 0; color:var(--accent); }
+  .wrap { max-width:1200px; margin:0 auto; padding:0 16px 32px; }
+  h1 { margin:12px 0 4px; font-size:1.9rem; color:var(--bleu); }
+  .sous { margin:0 0 18px; color:var(--gris); }
+  .grille { display:flex; flex-wrap:wrap; gap:20px; }
+  .scene { flex:999 1 560px; min-width:0; background:#fff; border:1px solid var(--ligne); border-radius:18px; padding:14px; position:relative; }
+  #boite { width:100%; height:auto; display:block; }
+  .unite { display:flex; align-items:center; gap:10px; color:var(--gris); font-size:15px; }
+  .panneau { flex:1 1 340px; display:flex; flex-direction:column; gap:16px; }
+  .bloc { background:#fff; border:1px solid var(--ligne); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; }
+  .dim { display:flex; align-items:center; gap:12px; }
+  .dim span.nom { flex:1; font-size:18px; font-weight:600; }
+  .dim .val { width:36px; text-align:center; font-size:26px; font-weight:700; }
+  button { font:inherit; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  .pm { width:44px; height:44px; border-radius:12px; border:1px solid #c9d1e0; background:#f4f6fa; font-size:22px; color:#1b2230; }
+  .actions { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+  .actions button { min-height:48px; border-radius:12px; border:1px solid #c9d1e0; background:#fff; font-size:16px; font-weight:600; color:#1b2230; }
+  .actions button.prim { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .compteur { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .compteur b { font-size:48px; line-height:1; }
+  .compteur span { font-size:18px; color:var(--gris); }
+  .calcul { background:#1b2230; color:#fff; border-radius:14px; padding:16px 18px; display:flex; flex-direction:column; gap:8px; font-size:18px; line-height:1.35; }
+  .calcul .tete { display:flex; justify-content:space-between; align-items:center; gap:10px; }
+  .calcul .tete span { font-size:14px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:#aeb9cf; }
+  .calcul .tete button { min-height:36px; padding:0 14px; border-radius:10px; border:1px solid #4a5672; background:transparent; color:#fff; font-size:14px; font-weight:600; }
+  .calcul .v { font-size:26px; font-weight:700; margin-top:4px; }
+  .cL { color:#8fb0ff; } .cW { color:#ffb27a; } .cH { color:#7fd6c2; }
+  select { font:inherit; padding:4px 8px; border-radius:8px; border:1px solid #c9d1e0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="retour" href="../index.html">← Retour aux cours</a>
+  <h1>Combien de cubes dans la boîte ?</h1>
+  <p class="sous">Choisis les dimensions de la boîte, puis remplis-la avec des cubes.</p>
+
+  <div class="grille">
+    <div class="scene">
+      <div class="unite">
+        <svg width="28" height="32" viewBox="0 0 69.28 80" aria-hidden="true"><polygon points="34.64,0 69.28,20 34.64,40 0,20" fill="#8fb0ff" stroke="#1b2230" stroke-opacity=".4"/><polygon points="0,20 34.64,40 34.64,80 0,60" fill="#5a84ee" stroke="#1b2230" stroke-opacity=".4"/><polygon points="34.64,40 69.28,20 69.28,60 34.64,80" fill="#3b63c9" stroke="#1b2230" stroke-opacity=".4"/></svg>
+        <span>1 cube = <strong id="uCube">1 cm³</strong></span>
+        <label style="margin-left:auto">Unité :
+          <select id="unite"><option value="cm">cm</option><option value="m">m</option><option value="u">unité</option></select>
+        </label>
+      </div>
+      <svg id="boite" viewBox="0 0 640 580" role="img" aria-label="Boîte en forme de pavé droit remplie de cubes"></svg>
+    </div>
+
+    <div class="panneau">
+      <div class="bloc" id="dims"></div>
+      <div class="actions">
+        <button type="button" id="b1">+ 1 cube</button>
+        <button type="button" id="bC">+ 1 couche</button>
+        <button type="button" id="bA" class="prim">Remplir automatiquement</button>
+        <button type="button" id="bV">Vider la boîte</button>
+      </div>
+      <div class="compteur"><b id="nb">0</b><span id="nbLbl">cube sur ?</span></div>
+      <div class="calcul">
+        <div class="tete"><span>Le calcul</span><button type="button" id="bCalc">Afficher</button></div>
+        <div id="calcOff" style="color:#d5dcea">Combien de cubes faut-il pour remplir la boîte ? Trouve-le sans tout compter un par un…</div>
+        <div id="calcOn" hidden>
+          <div>1 couche = <span class="cL" data-v="L"></span> × <span class="cW" data-v="W"></span> = <strong><span data-v="layer"></span> cubes</strong></div>
+          <div>Nombre de couches = <span class="cH" data-v="H"></span></div>
+          <div class="v">V = <span class="cL" data-v="L"></span> × <span class="cW" data-v="W"></span> × <span class="cH" data-v="H"></span> = <span data-v="total"></span> <span data-v="uVol"></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var S = { L: 5, W: 3, H: 4, count: 0, timer: null, calc: false, unit: 'cm' };
+  var LIM = { L: 6, W: 6, H: 5 };
+  var A = 34.641, B = 20, U = 40, SW = 640, SH = 580;
+  var PAL = [
+    ['#8fb0ff', '#5a84ee', '#3b63c9'], ['#ffc497', '#f2944f', '#cf6f2b'],
+    ['#8fe0cc', '#3fb59a', '#25877a'], ['#c7b2ff', '#9a7bef', '#7457c8'],
+    ['#ffe08a', '#e8b931', '#b98e16']
+  ];
+  var DIMS = [
+    { k: 'L', nom: 'Longueur', c: '#2457a6' },
+    { k: 'W', nom: 'largeur', c: '#c2561a' },
+    { k: 'H', nom: 'hauteur', c: '#1e7f6e' }
+  ];
+  var $ = function (id) { return document.getElementById(id); };
+  var total = function () { return S.L * S.W * S.H; };
+
+  // Steppers
+  DIMS.forEach(function (d) {
+    var row = document.createElement('div'); row.className = 'dim';
+    row.innerHTML = '<span class="nom" style="color:' + d.c + '">' + d.nom + '</span>' +
+      '<button type="button" class="pm" aria-label="Diminuer la ' + d.nom.toLowerCase() + '">−</button>' +
+      '<span class="val"></span>' +
+      '<button type="button" class="pm" aria-label="Augmenter la ' + d.nom.toLowerCase() + '">+</button>';
+    var bs = row.querySelectorAll('button');
+    bs[0].onclick = function () { if (S[d.k] > 1) { S[d.k]--; S.count = 0; stop(); draw(); } };
+    bs[1].onclick = function () { if (S[d.k] < LIM[d.k]) { S[d.k]++; S.count = 0; stop(); draw(); } };
+    d.row = row; $('dims').appendChild(row);
+  });
+
+  function stop() { if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+
+  function draw() {
+    var L = S.L, W = S.W, H = S.H, T = total(), lay = L * W;
+    var n = Math.min(S.count, T), full = n >= T;
+    var ox = SW / 2 - (L - W) * A / 2;
+    var oy = SH / 2 - ((L + W) * B - H * U) / 2;
+    function P(x, y, z) { return [ox + (x - y) * A, oy + (x + y) * B - z * U]; }
+    function f(v) { return v.toFixed(1); }
+    function pts(a) { return a.map(function (p) { var q = P(p[0], p[1], p[2]); return f(q[0]) + ',' + f(q[1]); }).join(' '); }
+    function segs(a) { return a.map(function (s) { var p = P(s[0][0], s[0][1], s[0][2]), q = P(s[1][0], s[1][1], s[1][2]); return 'M' + f(p[0]) + ' ' + f(p[1]) + 'L' + f(q[0]) + ' ' + f(q[1]); }).join(' '); }
+
+    var grid = [], i, j, k;
+    for (i = 1; i < L; i++) { grid.push([[i,0,0],[i,W,0]]); grid.push([[i,0,0],[i,0,H]]); }
+    for (j = 1; j < W; j++) { grid.push([[0,j,0],[L,j,0]]); grid.push([[0,j,0],[0,j,H]]); }
+    for (k = 1; k < H; k++) { grid.push([[0,0,k],[L,0,k]]); grid.push([[0,0,k],[0,W,k]]); }
+    var front = [[[0,W,0],[L,W,0]],[[L,W,0],[L,0,0]],[[0,W,0],[0,W,H]],[[L,W,0],[L,W,H]],[[L,0,0],[L,0,H]],
+      [[0,0,H],[L,0,H]],[[L,0,H],[L,W,H]],[[L,W,H],[0,W,H]],[[0,W,H],[0,0,H]]];
+    var back = [[[0,0,0],[L,0,0]],[[0,0,0],[0,W,0]],[[0,0,0],[0,0,H]]];
+
+    var svg = '<polygon points="' + pts([[0,0,0],[L,0,0],[L,W,0],[0,W,0]]) + '" fill="#e9eef8"/>' +
+      '<polygon points="' + pts([[0,0,0],[0,W,0],[0,W,H],[0,0,H]]) + '" fill="#eef2fa"/>' +
+      '<polygon points="' + pts([[0,0,0],[L,0,0],[L,0,H],[0,0,H]]) + '" fill="#f3f6fc"/>' +
+      '<path d="' + segs(grid) + '" stroke="#b8c3d9" fill="none"/>' +
+      '<path d="' + segs(back) + '" stroke="#7d8aa5" stroke-width="2" stroke-dasharray="6 5" fill="none"/>';
+
+    var cubes = [], c = 0;
+    for (k = 0; k < H && c < n; k++) for (j = 0; j < W && c < n; j++) for (i = 0; i < L && c < n; i++) { cubes.push([i, j, k]); c++; }
+    cubes.sort(function (a, b) { return (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]); });
+    cubes.forEach(function (q) {
+      var t = P(q[0], q[1], q[2] + 1), x = t[0] - A, y = t[1], col = PAL[q[2] % PAL.length];
+      svg += '<g transform="translate(' + f(x) + ',' + f(y) + ')" stroke="#1b2230" stroke-opacity=".35">' +
+        '<polygon points="34.64,0 69.28,20 34.64,40 0,20" fill="' + col[0] + '"/>' +
+        '<polygon points="0,20 34.64,40 34.64,80 0,60" fill="' + col[1] + '"/>' +
+        '<polygon points="34.64,40 69.28,20 69.28,60 34.64,80" fill="' + col[2] + '"/></g>';
+    });
+    svg += '<path d="' + segs(front) + '" stroke="#1b2230" stroke-width="2.5" stroke-linejoin="round" fill="none"/>';
+    var pl = P(L / 2, W, 0), pw = P(L, W / 2, 0), ph = P(L, 0, H / 2);
+    svg += '<text x="' + f(pl[0] - 22) + '" y="' + f(pl[1] + 26) + '" text-anchor="end" font-size="17" font-weight="600" fill="#2457a6">Longueur = ' + L + '</text>' +
+      '<text x="' + f(pw[0] + 22) + '" y="' + f(pw[1] + 26) + '" font-size="17" font-weight="600" fill="#c2561a">largeur = ' + W + '</text>' +
+      '<text x="' + f(ph[0] + 14) + '" y="' + f(ph[1] + 6) + '" font-size="17" font-weight="600" fill="#1e7f6e">hauteur = ' + H + '</text>';
+    $('boite').innerHTML = svg;
+
+    DIMS.forEach(function (d) {
+      var bs = d.row.querySelectorAll('button');
+      d.row.querySelector('.val').textContent = S[d.k];
+      bs[0].disabled = S[d.k] <= 1; bs[1].disabled = S[d.k] >= LIM[d.k];
+    });
+    $('b1').disabled = $('bC').disabled = $('bA').disabled = full;
+    $('bA').textContent = S.timer ? 'Pause' : 'Remplir automatiquement';
+    $('nb').textContent = n;
+    var done = Math.floor(n / lay);
+    var lbl = (n > 1 ? 'cubes' : 'cube') + ' sur ' + (full ? T : '?');
+    if (n > 0) lbl += ' · ' + done + (done > 1 ? ' couches complètes' : ' couche complète');
+    $('nbLbl').textContent = lbl;
+
+    var uVol = S.unit === 'u' ? 'unités de volume' : S.unit + '³';
+    $('uCube').textContent = S.unit === 'u' ? '1 unité de volume' : '1 ' + S.unit + '³';
+    var vals = { L: L, W: W, H: H, layer: lay, total: T, uVol: uVol };
+    document.querySelectorAll('[data-v]').forEach(function (e) { e.textContent = vals[e.dataset.v]; });
+    $('calcOn').hidden = !S.calc; $('calcOff').hidden = S.calc;
+    $('bCalc').textContent = S.calc ? 'Masquer' : 'Afficher';
+  }
+
+  $('b1').onclick = function () { stop(); S.count = Math.min(S.count + 1, total()); draw(); };
+  $('bC').onclick = function () { stop(); var l = S.L * S.W; S.count = Math.min((Math.floor(S.count / l) + 1) * l, total()); draw(); };
+  $('bV').onclick = function () { stop(); S.count = 0; draw(); };
+  $('bA').onclick = function () {
+    if (S.timer) { stop(); draw(); return; }
+    S.timer = setInterval(function () {
+      if (S.count >= total()) { stop(); } else { S.count++; }
+      draw();
+    }, 250);
+    draw();
+  };
+  $('bCalc').onclick = function () { S.calc = !S.calc; draw(); };
+  $('unite').onchange = function () { S.unit = this.value; draw(); };
+  draw();
+})();
+</script>
+</body>
+</html>
