@@ -91,4 +91,31 @@
 <answer fraction="100" format="plain_text"><text><![CDATA[22 boîtes]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
 <answer fraction="0" format="plain_text"><text><![CDATA[6 boîtes]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
 </question>
+<question type="multichoice">
+<name><text><![CDATA[Quotient décimal]]></text></name>
+<questiontext format="html"><text><![CDATA[<div style="font-family: Arial; font-size: 13px;">Quel est le quotient décimal de 9 par 4 ?</div>]]></text></questiontext>
+<externallink/><usecase>1</usecase><defaultgrade>1</defaultgrade><single>true</single>
+<answer fraction="0" format="plain_text"><text><![CDATA[2,1]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="100" format="plain_text"><text><![CDATA[2,25]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[2,5]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[0,25]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+</question>
+<question type="multichoice">
+<name><text><![CDATA[Division décimale]]></text></name>
+<questiontext format="html"><text><![CDATA[<div style="font-family: Arial; font-size: 13px;">Quel est le résultat de 18,45 ÷ 5 ?</div>]]></text></questiontext>
+<externallink/><usecase>1</usecase><defaultgrade>1</defaultgrade><single>true</single>
+<answer fraction="0" format="plain_text"><text><![CDATA[3,9]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[36,9]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="100" format="plain_text"><text><![CDATA[3,69]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[3,09]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+</question>
+<question type="multichoice">
+<name><text><![CDATA[Valeur approchée]]></text></name>
+<questiontext format="html"><text><![CDATA[<div style="font-family: Arial; font-size: 13px;">Quel est l'arrondi au dixième de 17 ÷ 6 (2,8333…) ?</div>]]></text></questiontext>
+<externallink/><usecase>1</usecase><defaultgrade>1</defaultgrade><single>true</single>
+<answer fraction="100" format="plain_text"><text><![CDATA[2,8]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[2,9]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[2,83]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+<answer fraction="0" format="plain_text"><text><![CDATA[3]]></text><feedback><text><![CDATA[]]></text></feedback></answer>
+</question>
 </quiz>
