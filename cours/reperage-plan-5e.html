@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>La chasse au trésor du repère – abscisse et ordonnée</title>
+<style>
+  :root { --bleu:#1f3a5f; --accent:#2457a6; --ligne:#dce1ea; --gris:#4a5568;
+          --abs:#d9480f; --ord:#2b8a3e; --faux:#c92a2a; --corr:#6741d9; --or:#e0a800; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:#f4f6fa; color:#1b2230; font-family:"Segoe UI", Arial, sans-serif; }
+  .retour { display:inline-block; margin:16px 0 0; color:var(--accent); }
+  .wrap { max-width:1200px; margin:0 auto; padding:0 16px 32px; }
+  h1 { margin:12px 0 4px; font-size:1.9rem; color:var(--bleu); }
+  .sous { margin:0 0 18px; color:var(--gris); }
+  button { font:inherit; cursor:pointer; }
+  button:disabled { opacity:.4; cursor:default; }
+  [hidden] { display:none !important; }
+
+  /* Menu */
+  .menu { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:14px; }
+  .choix { text-align:left; background:#fff; border:1px solid var(--ligne); border-radius:14px; padding:16px 18px; color:inherit; display:flex; flex-direction:column; gap:6px; }
+  .choix:hover, .choix:focus-visible { border-color:var(--accent); box-shadow:0 2px 10px rgba(36,87,166,.15); outline:none; }
+  .choix b { color:var(--accent); font-size:1.15rem; }
+  .choix span { color:var(--gris); font-size:.95rem; line-height:1.35; }
+  .choix small { color:var(--bleu); font-weight:600; }
+  .choix.chrono { background:var(--bleu); border-color:var(--bleu); }
+  .choix.chrono b, .choix.chrono span, .choix.chrono small { color:#fff; }
+  .rappel { margin-top:18px; background:#fff; border:1px solid var(--ligne); border-left:5px solid var(--accent); border-radius:12px; padding:14px 18px; line-height:1.5; }
+  .rappel h2 { margin:0 0 6px; font-size:1.1rem; color:var(--bleu); }
+  .rappel p { margin:4px 0; }
+  .ca { color:var(--abs); font-weight:700; } .co { color:var(--ord); font-weight:700; }
+
+  /* Jeu */
+  .grille { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+  .scene { flex:999 1 520px; min-width:0; background:#fff; border:1px solid var(--ligne); border-radius:18px; padding:10px; }
+  #plan { width:100%; height:auto; max-height:max(380px, calc(100vh - 150px)); display:block; touch-action:manipulation; user-select:none; -webkit-user-select:none; }
+  #plan.clic { cursor:crosshair; }
+  .panneau { flex:1 1 340px; display:flex; flex-direction:column; gap:14px; }
+  .bloc { background:#fff; border:1px solid var(--ligne); border-radius:14px; padding:14px 16px; }
+  .entete { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; font-weight:600; color:var(--bleu); }
+  .pieces { display:flex; gap:5px; flex-wrap:wrap; }
+  .piece { width:20px; height:20px; border-radius:50%; background:#e8ebf1; border:2px solid #cfd6e2; }
+  .piece.or { background:radial-gradient(circle at 35% 35%, #fff3b0, var(--or) 60%, #b07d00); border-color:#b07d00; }
+  .piece.argent { background:radial-gradient(circle at 35% 35%, #fff, #b8c0cc 60%, #7b8494); border-color:#7b8494; }
+  .piece.rate { background:#f1d6d6; border-color:#e0a3a3; }
+  .piece.encours { border-color:var(--accent); box-shadow:0 0 0 2px rgba(36,87,166,.25); }
+  .bulle { display:flex; gap:12px; align-items:flex-start; }
+  .bulle svg { flex:0 0 74px; }
+  .bulle p { margin:0; flex:1; background:#fff; border:1px solid var(--ligne); border-radius:14px; padding:12px 14px; font-size:1.05rem; line-height:1.4; position:relative; min-height:56px; }
+  .bulle p.ok { border-color:#9fc9ae; background:#eef8f1; }
+  .bulle p.ko { border-color:#efb0b0; background:#fdf0f0; }
+  .bulle p.co2 { border-color:#c3b5f3; background:#f4f0ff; }
+  .consigne { font-size:1.3rem; line-height:1.45; }
+  .consigne .ca, .consigne .co { font-size:1.35rem; }
+  .consigne .fait { color:var(--accent); }
+  .saisie { display:flex; flex-direction:column; gap:10px; }
+  .coord { display:flex; align-items:flex-start; gap:6px; font-size:1.6rem; font-weight:700; flex-wrap:wrap; }
+  .coord .par { padding-top:6px; }
+  .champ { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .champ input { width:84px; font:inherit; font-size:1.4rem; text-align:center; padding:6px; border-radius:10px; border:2px solid #c9d1e0; }
+  .champ input:focus { outline:none; border-color:var(--accent); }
+  .champ small { font-size:.75rem; font-weight:600; color:var(--gris); }
+  .coul .champ:first-child input { border-color:var(--abs); }
+  .coul .champ:last-child input { border-color:var(--ord); }
+  .coul .champ:first-child small { color:var(--abs); }
+  .coul .champ:last-child small { color:var(--ord); }
+  .actions { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; }
+  .actions button, .gros { min-height:48px; border-radius:12px; border:1px solid #c9d1e0; background:#fff; font-size:16px; font-weight:600; color:#1b2230; padding:0 14px; }
+  .actions button.prim, .gros.prim { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .actions .large { grid-column:1 / -1; }
+  @media (max-width: 880px) { .panneau { order:-1; } .bulle svg { flex-basis:56px; } }
+
+  /* Fin */
+  .fin { max-width:620px; margin:10px auto; text-align:center; background:#fff; border:1px solid var(--ligne); border-radius:18px; padding:24px 20px; }
+  .fin h2 { color:var(--bleu); margin:6px 0; font-size:1.7rem; }
+  .fin .score { font-size:3rem; font-weight:800; color:var(--bleu); margin:6px 0; }
+  .fin p { color:var(--gris); font-size:1.1rem; }
+  .fin .boutons { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:16px; }
+
+  /* SVG */
+  .etiq { font-family:"Segoe UI", Arial, sans-serif; paint-order:stroke; stroke:#fff; stroke-width:4px; stroke-linejoin:round; }
+  .grad { font-family:"Segoe UI", Arial, sans-serif; font-size:15px; fill:#1b2230; paint-order:stroke; stroke:#fffdf6; stroke-width:4px; stroke-linejoin:round; }
+  @keyframes fondu { 0% { opacity:1 } 70% { opacity:1 } 100% { opacity:0 } }
+  .disparait { animation:fondu 1.1s forwards; }
+  @keyframes pop { 0% { transform:scale(.3) } 70% { transform:scale(1.25) } 100% { transform:scale(1) } }
+  .pop { transform-box:fill-box; transform-origin:center; animation:pop .35s ease-out; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="retour" href="../index.html">← Retour aux cours</a>
+  <h1>La chasse au trésor du repère</h1>
+  <p class="sous">Aide Ti Paille, la paille-en-queue, à retrouver le trésor caché : place les points ou lis leurs coordonnées.</p>
+
+  <!-- MENU -->
+  <div id="ecran-menu">
+    <div class="menu">
+      <button class="choix" data-niveau="1"><b>Niveau 1 – Premiers pas</b><span>Coordonnées positives. Les premières questions sont en couleurs : <span class="ca">abscisse</span> puis <span class="co">ordonnée</span>.</span><small data-record="1"></small></button>
+      <button class="choix" data-niveau="2"><b>Niveau 2 – Les relatifs</b><span>Coordonnées positives et négatives, dans les quatre parties du repère.</span><small data-record="2"></small></button>
+      <button class="choix" data-niveau="3"><b>Niveau 3 – Graduations pièges</b><span>Demis et quarts d'unité, axes gradués de 2 en 2 ou de 5 en 5 : regarde bien les graduations !</span><small data-record="3"></small></button>
+      <button class="choix" data-niveau="4"><b>Niveau 4 – Le défi</b><span>Placer plusieurs points, trouver des symétriques par rapport à un axe ou à l'origine.</span><small data-record="4"></small></button>
+      <button class="choix chrono" data-niveau="chrono"><b>Mode chrono ⏱</b><span>2 minutes pour trouver un maximum de points. Les questions deviennent de plus en plus difficiles !</span><small data-record="chrono"></small></button>
+    </div>
+    <div class="rappel">
+      <h2>Rappel</h2>
+      <p>Dans un repère, chaque point a deux coordonnées : <span class="ca">l'abscisse</span>, lue sur l'axe horizontal, et <span class="co">l'ordonnée</span>, lue sur l'axe vertical.</p>
+      <p>On écrit toujours l'abscisse en premier : A(<span class="ca">3</span> ; <span class="co">−2</span>) a pour abscisse <span class="ca">3</span> et pour ordonnée <span class="co">−2</span>.</p>
+      <p>Une partie compte 10 questions. Tu as deux essais par question : 2 pièces d'or au premier essai, 1 pièce d'argent au second essai ou avec l'aide.</p>
+    </div>
+  </div>
+
+  <!-- JEU -->
+  <div id="ecran-jeu" class="grille" hidden>
+    <div class="scene"><svg id="plan" viewBox="0 0 640 640" role="img" aria-label="Repère du plan"></svg></div>
+    <div class="panneau">
+      <div class="bloc entete"><span id="titre-partie"></span><span id="info"></span></div>
+      <div class="pieces" id="pieces"></div>
+      <div class="bulle">
+        <svg viewBox="0 0 80 64" aria-hidden="true">
+          <path d="M34 36 C 22 44, 12 50, 1 52" stroke="#1b2230" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <path d="M34 38 C 24 48, 14 56, 3 60" stroke="#1b2230" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+          <ellipse cx="45" cy="34" rx="15" ry="10" fill="#fff" stroke="#1b2230" stroke-width="2"/>
+          <path d="M36 31 Q 46 22 56 32" fill="#fff" stroke="#1b2230" stroke-width="2"/>
+          <path d="M38 29 L 44 26 M41 31 L 47 28" stroke="#1b2230" stroke-width="1.5"/>
+          <circle cx="60" cy="25" r="8.5" fill="#fff" stroke="#1b2230" stroke-width="2"/>
+          <path d="M53 22.5 Q 60 20 66 23" stroke="#1b2230" stroke-width="2.2" fill="none"/>
+          <circle cx="62" cy="23.5" r="1.8" fill="#1b2230"/>
+          <path d="M67.5 24 L 79 27.5 L 67.5 29 Z" fill="#f08c00" stroke="#b35c00" stroke-width="1"/>
+        </svg>
+        <p id="message" aria-live="polite"></p>
+      </div>
+      <div class="bloc consigne" id="consigne"></div>
+      <div class="bloc saisie" id="saisie" hidden>
+        <div class="coord" id="coord">
+          <span class="par" id="nom-saisie">B(</span>
+          <label class="champ"><input id="inX" autocomplete="off" spellcheck="false" aria-label="abscisse"><small>abscisse</small></label>
+          <span class="par">;</span>
+          <label class="champ"><input id="inY" autocomplete="off" spellcheck="false" aria-label="ordonnée"><small>ordonnée</small></label>
+          <span class="par">)</span>
+        </div>
+        <button class="gros prim" id="valider">Valider</button>
+      </div>
+      <div class="actions">
+        <button id="aide">💡 Aide</button>
+        <button id="quitter">Menu</button>
+        <button id="suivant" class="prim large" hidden>Question suivante →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FIN -->
+  <div id="ecran-fin" class="fin" hidden>
+    <svg viewBox="0 0 160 110" width="170" aria-hidden="true">
+      <rect x="20" y="50" width="120" height="52" rx="6" fill="#a0522d" stroke="#5c2e12" stroke-width="3"/>
+      <path d="M20 52 Q 80 6 140 52 Z" fill="#b5652f" stroke="#5c2e12" stroke-width="3"/>
+      <rect x="20" y="62" width="120" height="8" fill="#e0a800" stroke="#8a6400" stroke-width="1.5"/>
+      <rect x="70" y="56" width="20" height="24" rx="3" fill="#e0a800" stroke="#8a6400" stroke-width="2"/>
+      <circle cx="80" cy="66" r="3" fill="#5c2e12"/>
+      <circle cx="44" cy="38" r="8" fill="#ffd43b" stroke="#b07d00" stroke-width="2"/>
+      <circle cx="116" cy="38" r="8" fill="#ffd43b" stroke="#b07d00" stroke-width="2"/>
+      <circle cx="80" cy="26" r="9" fill="#ffd43b" stroke="#b07d00" stroke-width="2"/>
+    </svg>
+    <h2 id="fin-titre"></h2>
+    <div class="score" id="fin-score"></div>
+    <p id="fin-texte"></p>
+    <div class="boutons">
+      <button class="gros prim" id="rejouer">Rejouer</button>
+      <button class="gros" id="niveau-suivant">Niveau suivant →</button>
+      <button class="gros" id="retour-menu">Menu</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var svg = $('plan');
+  var VB = 640, MARGE = 46;
+  var C = { abs:'#d9480f', ord:'#2b8a3e', faux:'#c92a2a', ok:'#2457a6', corr:'#6741d9', src:'#1b2230', sym:'#f08c00' };
+
+  // Repères : sx, sy = valeur d'un carreau ; lx, ly = écart entre deux nombres écrits
+  var REPERES = {
+    pos:   { xmin:0,   xmax:10, ymin:0,   ymax:10, sx:1,    sy:1,    lx:1, ly:1 },
+    rel:   { xmin:-6,  xmax:6,  ymin:-6,  ymax:6,  sx:1,    sy:1,    lx:1, ly:1 },
+    demi:  { xmin:-3,  xmax:3,  ymin:-3,  ymax:3,  sx:0.5,  sy:0.5,  lx:1, ly:1 },
+    quart: { xmin:-2,  xmax:2,  ymin:-2,  ymax:2,  sx:0.25, sy:0.25, lx:1, ly:1 },
+    x2:    { xmin:-12, xmax:12, ymin:-6,  ymax:6,  sx:2,    sy:1,    lx:2, ly:1 },
+    y5:    { xmin:-6,  xmax:6,  ymin:-30, ymax:30, sx:1,    sy:5,    lx:1, ly:5 }
+  };
+  var LETTRES = 'ABCDEFGHKLMNPRSTUVW'.split('');
+  var AXES = { x:"l'axe des abscisses", y:"l'axe des ordonnées", O:"l'origine O du repère" };
+  var BRAVO = ['Bravo !', 'Excellent !', 'Super, tu as trouvé !', 'Parfait !', 'Bien joué !', 'Exactement !', 'Tu chauffes… le trésor approche !'];
+  var NOMS_NIVEAUX = { 1:'Niveau 1', 2:'Niveau 2', 3:'Niveau 3', 4:'Niveau 4', chrono:'Mode chrono' };
+  var DUREE_CHRONO = 120;
+
+  // ---------- outils ----------
+  function arr(v) { return Math.round(v * 1000) / 1000; }
+  function egal(a, b) { return arr(a.x) === arr(b.x) && arr(a.y) === arr(b.y); }
+  function hasard(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+  function choisir(t) { return t[Math.floor(Math.random() * t.length)]; }
+  function melanger(t) { for (var i = t.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var c = t[i]; t[i] = t[j]; t[j] = c; } return t; }
+  function nb(v) { v = arr(v); return String(v).replace('.', ',').replace('-', '−'); }
+  function lireNombre(s) {
+    s = String(s).trim().replace(/\s+/g, '').replace(/[−–—]/g, '-').replace(',', '.');
+    if (s === '' || s === '-' || !/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    return Number(s);
+  }
+  function coordHTML(p, couleurs) {
+    if (couleurs) return '<b>' + p.nom + '</b>(<span class="ca">' + nb(p.x) + '</span> ; <span class="co">' + nb(p.y) + '</span>)';
+    return '<b>' + p.nom + '</b>(' + nb(p.x) + ' ; ' + nb(p.y) + ')';
+  }
+  function coordTexte(p) { return p.nom + '(' + nb(p.x) + ' ; ' + nb(p.y) + ')'; }
+  function symetrique(p, axe) {
+    if (axe === 'x') return { x: p.x, y: arr(-p.y) };
+    if (axe === 'y') return { x: arr(-p.x), y: p.y };
+    return { x: arr(-p.x), y: arr(-p.y) };
+  }
+  function lettres(n) { return melanger(LETTRES.slice()).slice(0, n); }
+
+  // ---------- dessin du repère ----------
+  var R, G, couchePoints, coucheAide, anneau;
+
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    (parent || svg).appendChild(e);
+    return e;
+  }
+  function texte(x, y, s, attrs, parent) { var t = el('text', Object.assign({ x:x, y:y }, attrs), parent); t.textContent = s; return t; }
+
+  function geometrie(R) {
+    var nx = Math.round((R.xmax - R.xmin) / R.sx), ny = Math.round((R.ymax - R.ymin) / R.sy);
+    var cell = Math.min((VB - 2 * MARGE) / nx, (VB - 2 * MARGE) / ny);
+    var ox = (VB - nx * cell) / 2, oy = (VB - ny * cell) / 2;
+    return { nx:nx, ny:ny, cell:cell, ox:ox, oy:oy,
+      X: function (x) { return ox + (x - R.xmin) / R.sx * cell; },
+      Y: function (y) { return oy + (R.ymax - y) / R.sy * cell; } };
+  }
+
+  function dessinerRepere(nomRepere, couleurs) {
+    R = REPERES[nomRepere];
+    G = geometrie(R);
+    svg.innerHTML = '';
+    var defs = el('defs', {});
+    var m = el('marker', { id:'fleche', viewBox:'0 0 10 10', refX:'8', refY:'5', markerWidth:'7', markerHeight:'7', orient:'auto-start-reverse' }, defs);
+    el('path', { d:'M0,0 L10,5 L0,10 z', fill:'#1b2230' }, m);
+
+    var L = G.nx * G.cell, H = G.ny * G.cell;
+    el('rect', { x:G.ox, y:G.oy, width:L, height:H, fill:'#fffdf6', stroke:'#d9cfb4' });
+    var g = el('g', { 'stroke-width':1 });
+    var i, v;
+    for (i = 0; i <= G.nx; i++) {
+      v = arr(R.xmin + i * R.sx);
+      var forteX = R.sx < 1 && Math.abs(v - Math.round(v)) < 1e-9;
+      el('line', { x1:G.ox + i * G.cell, y1:G.oy, x2:G.ox + i * G.cell, y2:G.oy + H, stroke: forteX ? '#aab6cc' : '#d8dfea' }, g);
+    }
+    for (i = 0; i <= G.ny; i++) {
+      v = arr(R.ymax - i * R.sy);
+      var forteY = R.sy < 1 && Math.abs(v - Math.round(v)) < 1e-9;
+      el('line', { x1:G.ox, y1:G.oy + i * G.cell, x2:G.ox + L, y2:G.oy + i * G.cell, stroke: forteY ? '#aab6cc' : '#d8dfea' }, g);
+    }
+    coucheAide = el('g', {});
+    var x0 = G.X(0), y0 = G.Y(0);
+    el('line', { x1:G.ox, y1:y0, x2:G.ox + L + 16, y2:y0, stroke:'#1b2230', 'stroke-width':2.2, 'marker-end':'url(#fleche)' });
+    el('line', { x1:x0, y1:G.oy + H, x2:x0, y2:G.oy - 16, stroke:'#1b2230', 'stroke-width':2.2, 'marker-end':'url(#fleche)' });
+
+    var gl = el('g', {});
+    var n = Math.round((R.xmax - R.xmin) / R.lx);
+    for (i = 0; i <= n; i++) {
+      v = arr(R.xmin + i * R.lx);
+      if (v === 0) continue;
+      el('line', { x1:G.X(v), y1:y0 - 5, x2:G.X(v), y2:y0 + 5, stroke:'#1b2230', 'stroke-width':2 }, gl);
+      texte(G.X(v), y0 + 21, nb(v), { 'text-anchor':'middle', class:'grad', fill: couleurs ? C.abs : '#1b2230', 'font-weight': couleurs ? 700 : 400 }, gl);
+    }
+    n = Math.round((R.ymax - R.ymin) / R.ly);
+    for (i = 0; i <= n; i++) {
+      v = arr(R.ymin + i * R.ly);
+      if (v === 0) continue;
+      el('line', { x1:x0 - 5, y1:G.Y(v), x2:x0 + 5, y2:G.Y(v), stroke:'#1b2230', 'stroke-width':2 }, gl);
+      texte(x0 - 9, G.Y(v) + 5, nb(v), { 'text-anchor':'end', class:'grad', fill: couleurs ? C.ord : '#1b2230', 'font-weight': couleurs ? 700 : 400 }, gl);
+    }
+    texte(x0 - 8, y0 + 21, '0', { 'text-anchor':'end', class:'grad' }, gl);
+    couchePoints = el('g', {});
+    anneau = el('circle', { r:10, fill:'rgba(36,87,166,.12)', stroke:C.ok, 'stroke-width':2, visibility:'hidden', 'pointer-events':'none' });
+  }
+
+  function croix(p, couleur, parent, classe) {
+    var g = el('g', classe ? { class:classe } : {}, parent || couchePoints);
+    var cx = G.X(p.x), cy = G.Y(p.y), d = 7;
+    el('line', { x1:cx - d, y1:cy - d, x2:cx + d, y2:cy + d, stroke:couleur, 'stroke-width':3.2, 'stroke-linecap':'round' }, g);
+    el('line', { x1:cx - d, y1:cy + d, x2:cx + d, y2:cy - d, stroke:couleur, 'stroke-width':3.2, 'stroke-linecap':'round' }, g);
+    if (p.nom) {
+      var droite = cx > VB - 70, haut = cy < 60;
+      texte(cx + (droite ? -10 : 10), cy + (haut ? 24 : -10), p.nom, { 'text-anchor': droite ? 'end' : 'start', fill:couleur, 'font-size':21, 'font-weight':700, class:'etiq' }, g);
+    }
+    return g;
+  }
+
+  function projections(p, parent) {
+    var g = el('g', {}, parent || coucheAide);
+    var cx = G.X(p.x), cy = G.Y(p.y), x0 = G.X(0), y0 = G.Y(0);
+    if (p.y !== 0) el('line', { x1:cx, y1:cy, x2:cx, y2:y0, stroke:C.abs, 'stroke-width':2.4, 'stroke-dasharray':'7 6' }, g);
+    if (p.x !== 0) el('line', { x1:cx, y1:cy, x2:x0, y2:cy, stroke:C.ord, 'stroke-width':2.4, 'stroke-dasharray':'7 6' }, g);
+    el('circle', { cx:cx, cy:y0, r:7, fill:'none', stroke:C.abs, 'stroke-width':3 }, g);
+    el('circle', { cx:x0, cy:cy, r:7, fill:'none', stroke:C.ord, 'stroke-width':3 }, g);
+    return g;
+  }
+
+  function reperesAxes(p) {
+    var g = el('g', {}, coucheAide);
+    el('circle', { cx:G.X(p.x), cy:G.Y(0), r:11, fill:'rgba(217,72,15,.15)', stroke:C.abs, 'stroke-width':3, class:'pop' }, g);
+    el('circle', { cx:G.X(0), cy:G.Y(p.y), r:11, fill:'rgba(43,138,62,.15)', stroke:C.ord, 'stroke-width':3, class:'pop' }, g);
+  }
+
+  function surlignerSymetrie(axe) {
+    var a = { stroke:C.sym, 'stroke-width':9, opacity:.35, 'stroke-linecap':'round' };
+    if (axe === 'x') el('line', Object.assign({ x1:G.ox, y1:G.Y(0), x2:G.ox + G.nx * G.cell, y2:G.Y(0) }, a), coucheAide);
+    else if (axe === 'y') el('line', Object.assign({ x1:G.X(0), y1:G.oy, x2:G.X(0), y2:G.oy + G.ny * G.cell }, a), coucheAide);
+    else el('circle', { cx:G.X(0), cy:G.Y(0), r:12, fill:'rgba(240,140,0,.3)', stroke:C.sym, 'stroke-width':3 }, coucheAide);
+  }
+
+  function segmentSym(a, b) {
+    el('line', { x1:G.X(a.x), y1:G.Y(a.y), x2:G.X(b.x), y2:G.Y(b.y), stroke:C.sym, 'stroke-width':2.2, 'stroke-dasharray':'4 5' }, coucheAide);
+  }
+
+  // ---------- tirage des questions ----------
+  function tirerPoint(nomRep, opts, evite) {
+    var Rp = REPERES[nomRep];
+    var xlo = Rp.xmin < 0 ? Rp.xmin + Rp.sx : Rp.xmin, xhi = Rp.xmax - Rp.sx;
+    var ylo = Rp.ymin < 0 ? Rp.ymin + Rp.sy : Rp.ymin, yhi = Rp.ymax - Rp.sy;
+    for (var essai = 0; essai < 500; essai++) {
+      var p = { x: arr(xlo + Rp.sx * hasard(0, Math.round((xhi - xlo) / Rp.sx))),
+                y: arr(ylo + Rp.sy * hasard(0, Math.round((yhi - ylo) / Rp.sy))) };
+      if (opts.pasSurAxes && (p.x === 0 || p.y === 0)) continue;
+      if ((p.x === 0 || p.y === 0) && Math.random() < 0.75) continue;
+      if (opts.negatif && p.x >= 0 && p.y >= 0) continue;
+      if (opts.decimal && Number.isInteger(p.x) && Number.isInteger(p.y)) continue;
+      if (opts.differentes && p.x === p.y) continue;
+      if (opts.sym) { var s = symetrique(p, opts.sym); if (s.x < xlo || s.x > xhi || s.y < ylo || s.y > yhi) continue; }
+      var pris = (evite || []).some(function (q) { return egal(p, q) || (opts.differentes && p.x === q.y && p.y === q.x); });
+      if (pris) continue;
+      return p;
+    }
+    return { x: Rp.sx, y: Rp.sy };
+  }
+
+  function nouvelleQuestion(niveau, type, nomRep, couleurs) {
+    var q = { type:type, rep:nomRep, couleurs:!!couleurs, erreurs:0, aide:false, idx:0, cibles:[], affiches:[] };
+    var opts = { differentes: true };
+    if (niveau === 2) opts.negatif = Math.random() < 0.85;
+    if (nomRep === 'demi' || nomRep === 'quart') opts.decimal = true;
+    var noms = lettres(3);
+    var p;
+    if (type === 'placer') {
+      p = tirerPoint(nomRep, opts); p.nom = noms[0]; q.cibles = [p];
+    } else if (type === 'lire') {
+      p = tirerPoint(nomRep, opts); p.nom = noms[0]; q.reponse = p; q.affiches = [p];
+    } else if (type === 'multi') {
+      var deja = [];
+      for (var i = 0; i < 3; i++) { p = tirerPoint(nomRep, { differentes:true, negatif: i < 2 }, deja); p.nom = noms[i]; deja.push(p); }
+      q.cibles = deja;
+    } else { // symP ou symL
+      q.axe = choisir(['x', 'y', 'O']);
+      p = tirerPoint(nomRep, { pasSurAxes:true, sym:q.axe, differentes:true });
+      p.nom = noms[0];
+      var s = symetrique(p, q.axe); s.nom = noms[0] + '′';
+      q.source = p; q.affiches = [p];
+      if (type === 'symP') q.cibles = [s]; else q.reponse = s;
+    }
+    return q;
+  }
+
+  function preparerPartie(niveau) {
+    var types, reps, qs = [], i;
+    if (niveau === 4) {
+      types = melanger(['multi', 'multi', 'multi', 'symP', 'symP', 'symP', 'symP', 'symL', 'symL', 'symL']);
+      for (i = 0; i < 10; i++) qs.push(nouvelleQuestion(4, types[i], 'rel', false));
+      return qs;
+    }
+    types = melanger(['placer', 'placer', 'placer', 'placer', 'lire', 'lire', 'lire', 'lire']);
+    types = niveau === 1 ? ['placer', 'lire'].concat(types) : melanger(types.concat(['placer', 'lire']));
+    reps = niveau === 1 ? fill('pos') : niveau === 2 ? fill('rel')
+         : melanger(['demi', 'demi', 'demi', 'quart', 'quart', 'x2', 'x2', 'x2', 'y5', 'y5']);
+    for (i = 0; i < 10; i++) qs.push(nouvelleQuestion(niveau, types[i], reps[i], niveau === 1 && i < 5));
+    return qs;
+  }
+  function fill(v) { var t = []; for (var i = 0; i < 10; i++) t.push(v); return t; }
+
+  function questionChrono(score) {
+    var niv = Math.min(4, 1 + Math.floor(score / 4));
+    if (niv === 4) return nouvelleQuestion(4, choisir(['symP', 'symL']), 'rel', false);
+    var type = choisir(['placer', 'lire']);
+    var rep = niv === 1 ? 'pos' : niv === 2 ? 'rel' : choisir(['demi', 'quart', 'x2', 'y5']);
+    return nouvelleQuestion(niv, type, rep, false);
+  }
+
+  // ---------- état de la partie ----------
+  var partie = null;   // { niveau, questions, i, resultats[], score, chrono... }
+  var q = null;
+  var etat = 'menu';   // 'clic' | 'saisie' | 'fini' | 'attente'
+  var minuteur = null, attenteAuto = null;
+
+  function records() { try { return JSON.parse(localStorage.getItem('reperage-records') || '{}'); } catch (e) { return {}; } }
+  function enregistrer(cle, val) { var r = records(); if (!(cle in r) || val > r[cle]) { r[cle] = val; try { localStorage.setItem('reperage-records', JSON.stringify(r)); } catch (e) {} return true; } return false; }
+  function majRecords() {
+    var r = records();
+    document.querySelectorAll('[data-record]').forEach(function (s) {
+      var k = s.getAttribute('data-record');
+      s.textContent = (k in r) ? (k === 'chrono' ? 'Record : ' + r[k] + ' point' + (r[k] > 1 ? 's' : '') : 'Meilleur score : ' + r[k] + ' / 20') : '';
+    });
+  }
+
+  function montrer(ecran) {
+    $('ecran-menu').hidden = ecran !== 'menu';
+    $('ecran-jeu').hidden = ecran !== 'jeu';
+    $('ecran-fin').hidden = ecran !== 'fin';
+  }
+
+  function demarrer(niveau) {
+    arreterMinuteurs();
+    partie = { niveau:niveau, i:0, resultats:[], score:0 };
+    if (niveau === 'chrono') {
+      partie.reste = DUREE_CHRONO;
+      partie.questions = [];
+      minuteur = setInterval(function () {
+        partie.reste--;
+        majEntete();
+        if (partie.reste <= 0) terminer();
+      }, 1000);
+    } else {
+      partie.questions = preparerPartie(niveau);
+    }
+    $('titre-partie').textContent = NOMS_NIVEAUX[niveau];
+    $('aide').hidden = niveau === 4 || niveau === 'chrono';
+    $('pieces').hidden = niveau === 'chrono';
+    montrer('jeu');
+    afficherQuestion();
+  }
+
+  function arreterMinuteurs() { clearInterval(minuteur); minuteur = null; clearTimeout(attenteAuto); attenteAuto = null; }
+
+  function majEntete() {
+    if (partie.niveau === 'chrono') {
+      var m = Math.floor(Math.max(0, partie.reste) / 60), s = Math.max(0, partie.reste) % 60;
+      $('info').textContent = '⏱ ' + m + ':' + (s < 10 ? '0' : '') + s + ' · ' + partie.score + ' point' + (partie.score > 1 ? 's' : '');
+      return;
+    }
+    $('info').textContent = 'Question ' + (partie.i + 1) + ' / 10';
+    var html = '';
+    for (var k = 0; k < 10; k++) {
+      var r = partie.resultats[k];
+      html += '<span class="piece' + (r === 2 ? ' or' : r === 1 ? ' argent' : r === 0 ? ' rate' : k === partie.i ? ' encours' : '') + '"></span>';
+    }
+    $('pieces').innerHTML = html;
+  }
+
+  function message(html, classe) { var m = $('message'); m.innerHTML = html; m.className = classe || ''; }
+
+  function afficherQuestion() {
+    if (partie.niveau === 'chrono') { q = questionChrono(partie.score); partie.questions.push(q); }
+    else q = partie.questions[partie.i];
+    dessinerRepere(q.rep, q.couleurs);
+    majEntete();
+    $('suivant').hidden = true;
+    $('aide').disabled = false;
+    $('saisie').hidden = true;
+    $('inX').value = ''; $('inY').value = '';
+
+    q.affiches.forEach(function (p) { croix(p, C.src); });
+    if (q.type === 'symP' || q.type === 'symL') surlignerSymetrie(q.axe);
+
+    var lieu = AXES[q.axe];
+    if (q.type === 'placer') {
+      $('consigne').innerHTML = 'Place le point ' + coordHTML(q.cibles[0], q.couleurs) + '.';
+      message(introPlacer(), '');
+    } else if (q.type === 'multi') {
+      majConsigneMulti();
+      message('Clique sur le repère pour placer les points, dans l\'ordre.', '');
+    } else if (q.type === 'symP') {
+      $('consigne').innerHTML = 'Place le point <b>' + q.cibles[0].nom + '</b>, symétrique du point <b>' + q.source.nom + '</b> par rapport à ' + lieu + '.';
+      message('Lis d\'abord les coordonnées du point ' + q.source.nom + '.', '');
+    } else if (q.type === 'lire') {
+      $('consigne').innerHTML = 'Quelles sont les coordonnées du point <b>' + q.reponse.nom + '</b> ?';
+      message('Lis d\'abord l\'abscisse, puis l\'ordonnée.', '');
+    } else {
+      $('consigne').innerHTML = 'Le point <b>' + q.reponse.nom + '</b> est le symétrique du point <b>' + q.source.nom + '</b> par rapport à ' + lieu + '. Quelles sont ses coordonnées ?';
+      message('Le point ' + q.reponse.nom + ' n\'est pas dessiné : à toi de le trouver !', '');
+    }
+
+    if (q.type === 'lire' || q.type === 'symL') {
+      etat = 'saisie';
+      $('saisie').hidden = false;
+      $('nom-saisie').textContent = q.reponse.nom + '(';
+      $('coord').classList.toggle('coul', q.couleurs || partie.niveau === 1);
+      $('valider').disabled = false;
+      setTimeout(function () { $('inX').focus(); }, 30);
+    } else {
+      etat = 'clic';
+    }
+    svg.classList.toggle('clic', etat === 'clic');
+  }
+
+  function introPlacer() {
+    if (q.couleurs) return 'Pars de l\'<span class="ca">abscisse</span> sur l\'axe horizontal, puis va jusqu\'à l\'<span class="co">ordonnée</span>.';
+    if (REPERES[q.rep].sx !== 1 || REPERES[q.rep].sy !== 1) return 'Attention : regarde bien ce que vaut un carreau sur chaque axe !';
+    return 'Clique à l\'endroit du point sur le repère.';
+  }
+
+  function majConsigneMulti() {
+    var morceaux = q.cibles.map(function (p, k) {
+      var t = coordHTML(p, false);
+      return k < q.idx ? '<span class="fait">' + t + ' ✓</span>' : t;
+    });
+    $('consigne').innerHTML = 'Place les points ' + morceaux[0] + ', ' + morceaux[1] + ' et ' + morceaux[2] + '.';
+  }
+
+  // ---------- diagnostic des erreurs ----------
+  function diagnostic(p, bon) {
+    var Rq = REPERES[q.rep], d = [];
+    if (q.source && egal(p, q.source)) return 'Ça, c\'est le point ' + q.source.nom + ' lui-même ! Cherche son symétrique.';
+    if (q.source) {
+      var autres = ['x', 'y', 'O'].filter(function (a) { return a !== q.axe; });
+      for (var k = 0; k < autres.length; k++) {
+        if (egal(p, symetrique(q.source, autres[k]))) return 'Tu as fait la symétrie par rapport à ' + AXES[autres[k]] + '. Regarde bien la consigne : c\'est par rapport à ' + AXES[q.axe] + '.';
+      }
+    }
+    if (p.x !== p.y && egal(p, { x:bon.y, y:bon.x })) return 'Tu as inversé l\'abscisse et l\'ordonnée ! On écrit d\'abord l\'<span class="ca">abscisse</span> (axe horizontal), puis l\'<span class="co">ordonnée</span> (axe vertical).';
+    if (p.x !== 0 && p.y !== 0 && egal(p, { x:-bon.x, y:-bon.y })) return 'Attention aux signes : les deux sont faux !';
+    if (arr(p.x) === arr(bon.x)) d.push('La bonne abscisse, mais pas la bonne ordonnée.' + (arr(p.y) === arr(-bon.y) ? ' Attention à son signe !' : ''));
+    else if (arr(p.y) === arr(bon.y)) d.push('La bonne ordonnée, mais pas la bonne abscisse.' + (arr(p.x) === arr(-bon.x) ? ' Attention à son signe !' : ''));
+    else d.push(q.cibles.length ? 'Ce n\'est pas le bon endroit.' : 'Ce ne sont pas les bonnes coordonnées.');
+    if (Rq.sx !== 1 && arr(p.x) !== arr(bon.x)) d.push('Sur l\'axe des abscisses, un carreau vaut ' + nb(Rq.sx) + '.');
+    if (Rq.sy !== 1 && arr(p.y) !== arr(bon.y)) d.push('Sur l\'axe des ordonnées, un carreau vaut ' + nb(Rq.sy) + '.');
+    return d.join(' ');
+  }
+
+  // ---------- réponses ----------
+  function clicPoint(p) {
+    if (etat !== 'clic') return;
+    var bon = q.cibles[q.idx];
+    if (egal(p, bon)) {
+      croix(bon, C.ok, null, 'pop');
+      if (q.source) segmentSym(q.source, bon);
+      q.idx++;
+      if (q.idx < q.cibles.length) {
+        majConsigneMulti();
+        message('Bien ! Place maintenant le point <b>' + q.cibles[q.idx].nom + '</b>.', 'ok');
+      } else {
+        if (q.type === 'multi') majConsigneMulti();
+        reussite();
+      }
+    } else {
+      croix({ x:p.x, y:p.y }, C.faux, null, 'disparait');
+      erreur(diagnostic(p, bon));
+    }
+  }
+
+  function valider() {
+    if (etat !== 'saisie') return;
+    var x = lireNombre($('inX').value), y = lireNombre($('inY').value);
+    if (x === null || y === null) {
+      message('Écris un nombre dans chaque case (par exemple −3 ou 2,5).', 'ko');
+      (x === null ? $('inX') : $('inY')).focus();
+      return;
+    }
+    var p = { x:arr(x), y:arr(y) };
+    if (egal(p, q.reponse)) {
+      if (q.type === 'symL') { croix(q.reponse, C.ok, null, 'pop'); segmentSym(q.source, q.reponse); }
+      reussite();
+    } else {
+      erreur(diagnostic(p, q.reponse));
+      if (etat === 'saisie') { $('inX').select(); $('inX').focus(); }
+    }
+  }
+
+  function reussite() {
+    var gain = (q.erreurs === 0 && !q.aide) ? 2 : 1;
+    if (partie.niveau === 'chrono') {
+      partie.score++;
+      majEntete();
+      message(choisir(BRAVO), 'ok');
+      finQuestion(true);
+      return;
+    }
+    partie.resultats[partie.i] = gain;
+    message(choisir(BRAVO) + (gain === 2 ? ' Tu gagnes 2 pièces d\'or.' : ' Tu gagnes 1 pièce d\'argent.'), 'ok');
+    finQuestion(true);
+  }
+
+  function erreur(texteDiag) {
+    q.erreurs++;
+    var limite = partie.niveau === 'chrono' ? 1 : 2;
+    if (q.erreurs >= limite) {
+      correction(texteDiag);
+    } else {
+      message(texteDiag + ' Essaie encore !', 'ko');
+    }
+  }
+
+  function correction(texteDiag) {
+    coucheAide.innerHTML = '';
+    if (q.source) surlignerSymetrie(q.axe);
+    var aMontrer = q.cibles.length ? q.cibles.slice(q.idx) : [q.reponse];
+    aMontrer.forEach(function (p) {
+      projections(p);
+      if (q.source) segmentSym(q.source, p);
+      if (q.type !== 'lire') croix(p, C.corr, null, 'pop');
+    });
+    var rep = aMontrer.map(coordTexte).join(', ');
+    message((texteDiag ? texteDiag + '<br>' : '') + 'Voici la correction : <b>' + rep + '</b>.', 'co2');
+    if (partie.niveau !== 'chrono') partie.resultats[partie.i] = 0;
+    finQuestion(false);
+  }
+
+  function finQuestion(reussi) {
+    etat = 'fini';
+    svg.classList.remove('clic');
+    anneau.setAttribute('visibility', 'hidden');
+    $('valider').disabled = true;
+    $('aide').disabled = true;
+    majEntete();
+    if (partie.niveau === 'chrono') {
+      attenteAuto = setTimeout(function () { if (partie && partie.reste > 0) afficherQuestion(); }, reussi ? 700 : 2200);
+      return;
+    }
+    $('suivant').textContent = partie.i < 9 ? 'Question suivante →' : 'Voir le trésor →';
+    $('suivant').hidden = false;
+    $('suivant').focus();
+  }
+
+  function suivant() {
+    if (etat !== 'fini' || partie.niveau === 'chrono') return;
+    if (partie.i < 9) { partie.i++; afficherQuestion(); }
+    else terminer();
+  }
+
+  function aide() {
+    if (etat !== 'clic' && etat !== 'saisie') return;
+    q.aide = true;
+    $('aide').disabled = true;
+    if (q.type === 'placer' || q.type === 'multi') {
+      var p = q.cibles[q.idx];
+      reperesAxes(p);
+      message('Repère l\'abscisse <span class="ca">' + nb(p.x) + '</span> sur l\'axe horizontal et l\'ordonnée <span class="co">' + nb(p.y) + '</span> sur l\'axe vertical (cercles de couleur), puis cherche où elles se croisent. Avec l\'aide, tu gagnes 1 pièce.', '');
+    } else if (q.type === 'lire') {
+      projections(q.reponse);
+      message('Suis les pointillés jusqu\'aux axes : le <span class="ca">rouge</span> donne l\'abscisse, le <span class="co">vert</span> l\'ordonnée. Avec l\'aide, tu gagnes 1 pièce.', '');
+    }
+  }
+
+  function terminer() {
+    arreterMinuteurs();
+    etat = 'menu';
+    var n = partie.niveau;
+    if (n === 'chrono') {
+      var rec = enregistrer('chrono', partie.score);
+      $('fin-titre').textContent = 'Temps écoulé !';
+      $('fin-score').textContent = partie.score + ' point' + (partie.score > 1 ? 's' : '');
+      $('fin-texte').textContent = rec && partie.score > 0 ? 'Nouveau record ! Ti Paille est impressionnée.' : 'Record actuel : ' + records().chrono + '. Retente ta chance !';
+      $('niveau-suivant').hidden = true;
+    } else {
+      var total = partie.resultats.reduce(function (a, b) { return a + (b || 0); }, 0);
+      var nouveau = enregistrer(String(n), total);
+      $('fin-score').textContent = total + ' / 20';
+      if (total >= 18) { $('fin-titre').textContent = 'Trésor trouvé !'; $('fin-texte').textContent = 'Bravo, tu es un vrai pirate du repère !'; }
+      else if (total >= 12) { $('fin-titre').textContent = 'Beau butin !'; $('fin-texte').textContent = 'Le coffre est presque plein. Encore une partie pour tout trouver ?'; }
+      else { $('fin-titre').textContent = 'Le trésor t\'attend encore…'; $('fin-texte').textContent = 'Relis le rappel : abscisse d\'abord (axe horizontal), ordonnée ensuite (axe vertical). Tu vas y arriver !'; }
+      if (nouveau && total > 0) $('fin-texte').textContent += ' Nouveau meilleur score sur ce niveau !';
+      $('niveau-suivant').hidden = n === 4;
+    }
+    majRecords();
+    montrer('fin');
+  }
+
+  function versMenu() { arreterMinuteurs(); etat = 'menu'; partie = null; majRecords(); montrer('menu'); }
+
+  // ---------- événements ----------
+  function noeud(e) {
+    var pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
+    var ctm = svg.getScreenCTM(); if (!ctm) return null;
+    var s = pt.matrixTransform(ctm.inverse());
+    var i = Math.round((s.x - G.ox) / G.cell), j = Math.round((s.y - G.oy) / G.cell);
+    if (i < 0 || i > G.nx || j < 0 || j > G.ny) return null;
+    return { x: arr(R.xmin + i * R.sx), y: arr(R.ymax - j * R.sy) };
+  }
+  svg.addEventListener('pointermove', function (e) {
+    if (etat !== 'clic' || e.pointerType === 'touch') { if (anneau) anneau.setAttribute('visibility', 'hidden'); return; }
+    var p = noeud(e);
+    if (!p) { anneau.setAttribute('visibility', 'hidden'); return; }
+    anneau.setAttribute('cx', G.X(p.x)); anneau.setAttribute('cy', G.Y(p.y)); anneau.setAttribute('visibility', 'visible');
+  });
+  svg.addEventListener('pointerleave', function () { if (anneau) anneau.setAttribute('visibility', 'hidden'); });
+  svg.addEventListener('click', function (e) { if (etat !== 'clic') return; var p = noeud(e); if (p) clicPoint(p); });
+
+  document.querySelectorAll('[data-niveau]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var v = b.getAttribute('data-niveau');
+      demarrer(v === 'chrono' ? 'chrono' : Number(v));
+    });
+  });
+  $('valider').addEventListener('click', valider);
+  ['inX', 'inY'].forEach(function (id) {
+    $(id).addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); if (id === 'inX' && $('inY').value.trim() === '') $('inY').focus(); else valider(); }
+    });
+  });
+  $('suivant').addEventListener('click', suivant);
+  $('aide').addEventListener('click', aide);
+  $('quitter').addEventListener('click', versMenu);
+  $('retour-menu').addEventListener('click', versMenu);
+  $('rejouer').addEventListener('click', function () { demarrer(partie.niveau); });
+  $('niveau-suivant').addEventListener('click', function () { demarrer(Math.min(4, partie.niveau + 1)); });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && etat === 'fini' && document.activeElement !== $('suivant')) { e.preventDefault(); suivant(); }
+  });
+
+  majRecords();
+  montrer('menu');
+})();
+</script>
+<script data-goatcounter="https://maths-ruisseau.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>
