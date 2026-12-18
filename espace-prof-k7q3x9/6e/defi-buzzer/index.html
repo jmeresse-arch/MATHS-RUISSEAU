@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Défi Buzzer 6e</title>
+<script>
+/* =====================================================================
+   LISTE DES QUESTIONS — modifiable librement
+   t : thème  (tables | dix | complements | doubles | operations)
+   q : question affichée      r : réponse attendue
+   Pour ajouter une question : copier une ligne, changer q et r.
+   ===================================================================== */
+const QUESTIONS = [
+  // --- Tables de multiplication ---
+  { t: "tables", q: "7 × 8", r: "56" },
+  { t: "tables", q: "6 × 9", r: "54" },
+  { t: "tables", q: "8 × 9", r: "72" },
+  { t: "tables", q: "7 × 7", r: "49" },
+  { t: "tables", q: "6 × 7", r: "42" },
+  { t: "tables", q: "9 × 9", r: "81" },
+  { t: "tables", q: "8 × 8", r: "64" },
+  { t: "tables", q: "6 × 8", r: "48" },
+  { t: "tables", q: "7 × 9", r: "63" },
+  { t: "tables", q: "4 × 7", r: "28" },
+  { t: "tables", q: "3 × 9", r: "27" },
+  { t: "tables", q: "6 × 6", r: "36" },
+  { t: "tables", q: "5 × 8", r: "40" },
+  { t: "tables", q: "4 × 9", r: "36" },
+  { t: "tables", q: "3 × 8", r: "24" },
+  { t: "tables", q: "4 × 8", r: "32" },
+  { t: "tables", q: "9 × 5", r: "45" },
+  { t: "tables", q: "3 × 7", r: "21" },
+  { t: "tables", q: "2 × 9", r: "18" },
+  { t: "tables", q: "5 × 7", r: "35" },
+  { t: "tables", q: "4 × 6", r: "24" },
+  { t: "tables", q: "3 × 6", r: "18" },
+  { t: "tables", q: "5 × 6", r: "30" },
+  { t: "tables", q: "2 × 8", r: "16" },
+  { t: "tables", q: "4 × 4", r: "16" },
+  { t: "tables", q: "10 × 7", r: "70" },
+  { t: "tables", q: "5 × 5", r: "25" },
+  { t: "tables", q: "… × 7 = 56", r: "8" },
+  { t: "tables", q: "… × 6 = 42", r: "7" },
+  { t: "tables", q: "9 × … = 72", r: "8" },
+  { t: "tables", q: "54 = 6 × …", r: "9" },
+
+  // --- × et ÷ par 10, 100, 1 000 ---
+  { t: "dix", q: "3,5 × 10", r: "35" },
+  { t: "dix", q: "47 × 100", r: "4 700" },
+  { t: "dix", q: "2,6 × 100", r: "260" },
+  { t: "dix", q: "0,8 × 1 000", r: "800" },
+  { t: "dix", q: "0,04 × 10", r: "0,4" },
+  { t: "dix", q: "450 ÷ 10", r: "45" },
+  { t: "dix", q: "73 ÷ 100", r: "0,73" },
+  { t: "dix", q: "5 ÷ 10", r: "0,5" },
+  { t: "dix", q: "1 200 ÷ 100", r: "12" },
+
+  // --- Compléments ---
+  { t: "complements", q: "37 + … = 100", r: "63" },
+  { t: "complements", q: "64 + … = 100", r: "36" },
+  { t: "complements", q: "75 + … = 100", r: "25" },
+  { t: "complements", q: "18 + … = 50", r: "32" },
+  { t: "complements", q: "450 + … = 1 000", r: "550" },
+  { t: "complements", q: "280 + … = 1 000", r: "720" },
+  { t: "complements", q: "0,3 + … = 1", r: "0,7" },
+  { t: "complements", q: "0,65 + … = 1", r: "0,35" },
+
+  // --- Doubles et moitiés ---
+  { t: "doubles", q: "Double de 35", r: "70" },
+  { t: "doubles", q: "Double de 48", r: "96" },
+  { t: "doubles", q: "Double de 2,5", r: "5" },
+  { t: "doubles", q: "Double de 150", r: "300" },
+  { t: "doubles", q: "Moitié de 84", r: "42" },
+  { t: "doubles", q: "Moitié de 70", r: "35" },
+  { t: "doubles", q: "Moitié de 9", r: "4,5" },
+  { t: "doubles", q: "Moitié de 1 000", r: "500" },
+
+  // --- Additions et soustractions ---
+  { t: "operations", q: "47 + 28", r: "75" },
+  { t: "operations", q: "93 − 37", r: "56" },
+  { t: "operations", q: "125 + 75", r: "200" },
+  { t: "operations", q: "100 − 46", r: "54" },
+  { t: "operations", q: "2,5 + 1,7", r: "4,2" },
+  { t: "operations", q: "3,8 + 0,5", r: "4,3" },
+  { t: "operations", q: "6 − 0,4", r: "5,6" },
+];
+
+const THEMES = {
+  tables: "Tables de multiplication",
+  dix: "× et ÷ par 10, 100, 1 000",
+  complements: "Compléments",
+  doubles: "Doubles et moitiés",
+  operations: "Additions et soustractions",
+};
+/* ============================ fin de la liste ============================ */
+</script>
+<style>
+  :root {
+    --rouge: #e63946; --rouge-sombre: #5c1a20;
+    --bleu: #1d6fd6;  --bleu-sombre: #15305a;
+    --fond: #0f1724;  --carte: #1b2638; --texte: #f4f6fb; --gris: #8a96ab;
+    --vert: #2bb673;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--fond); color: var(--texte);
+    font-family: "Segoe UI", Arial, Helvetica, sans-serif;
+    user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  }
+  button { font: inherit; cursor: pointer; border: none; border-radius: 0.6em; color: var(--texte); }
+
+  /* ---------- Réglages ---------- */
+  #setup {
+    height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2.2vh; padding: 2vh 4vw; font-size: clamp(16px, 2.6vh, 28px);
+  }
+  #setup h1 { margin: 0 0 1vh; font-size: 3.2em; letter-spacing: 0.02em; }
+  #setup h1 span { color: var(--gris); font-weight: 400; }
+  .teams { display: flex; gap: 3vw; }
+  .tset { display: flex; flex-direction: column; gap: 0.4em; padding: 0.8em 1.2em; border-radius: 0.8em; font-weight: 600; }
+  .tset.rouge { background: var(--rouge); }
+  .tset.bleu  { background: var(--bleu); }
+  .tset input, #target {
+    font: inherit; font-size: 1.3em; padding: 0.3em 0.5em; border-radius: 0.4em; border: none;
+    width: 9em; text-align: center; user-select: text; -webkit-user-select: text;
+  }
+  #target { width: 3.5em; }
+  fieldset { border: 2px solid #2c3a52; border-radius: 0.8em; padding: 0.6em 1.4em 1em; }
+  legend { padding: 0 0.4em; color: var(--gris); }
+  #themes label { display: flex; align-items: center; gap: 0.6em; padding: 0.35em 0; }
+  #themes input { width: 1.4em; height: 1.4em; }
+  #themes small { color: var(--gris); }
+  #play { background: var(--vert); font-size: 1.5em; font-weight: 700; padding: 0.6em 1.6em; margin-top: 1vh; }
+  .hint { color: var(--gris); margin: 0; font-size: 0.8em; text-align: center; }
+
+  /* ---------- Jeu ---------- */
+  #game { height: 100%; display: grid; grid-template-columns: 28fr 44fr 28fr; }
+  .zone {
+    position: relative; display: flex; flex-direction: column; align-items: center;
+    padding: 3vh 1vw; touch-action: none; transition: background 0.15s, filter 0.15s, box-shadow 0.15s;
+  }
+  #z0 { background: var(--rouge-sombre); }
+  #z1 { background: var(--bleu-sombre); }
+  #z0.open, #z0.hand { background: var(--rouge); }
+  #z1.open, #z1.hand { background: var(--bleu); }
+  .zone.hand { box-shadow: inset 0 0 0 1.2vw #ffd60a; }
+  .zone.blocked { filter: grayscale(0.85) brightness(0.55); }
+  .zone.dim { filter: brightness(0.6); }
+  .zname { font-size: 4.5vh; font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+  .zscore { font-size: 16vh; font-weight: 800; line-height: 1; }
+  .adj { display: flex; gap: 1vw; margin-top: 0.5vh; }
+  .adj button { background: rgba(0,0,0,0.3); font-size: 2.2vh; padding: 0.4em 0.9em; opacity: 0.75; }
+  .zlabel { margin-top: auto; font-size: 7vh; font-weight: 800; text-align: center; min-height: 1.2em; }
+  .zone.open .zlabel { animation: pulse 0.8s ease-in-out infinite; }
+  .zchrono { font-size: 14vh; font-weight: 800; min-height: 1.1em; margin-bottom: 14vh; }
+  .zchrono.zero { color: #ffd60a; }
+  @keyframes pulse { 50% { transform: scale(1.12); } }
+
+  .center { display: flex; flex-direction: column; align-items: center; padding: 2vh 1.5vw; gap: 2vh; }
+  .top { width: 100%; display: flex; justify-content: space-between; color: var(--gris); font-size: 2.6vh; }
+  #notice { font-size: 3.6vh; font-weight: 700; color: #ffd60a; min-height: 1.3em; }
+  #card {
+    width: 100%; flex: 1; background: var(--carte); border-radius: 2vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; padding: 2vh 1vw;
+  }
+  #question { font-weight: 800; white-space: nowrap; line-height: 1.1; }
+  #result { font-size: min(8vh, 4.2vw); white-space: nowrap; font-weight: 800; color: var(--vert); }
+  #status { font-size: 4vh; font-weight: 700; min-height: 1.3em; text-align: center; }
+  #judge { display: flex; gap: 3vw; min-height: 12vh; }
+  #judge button { font-size: 7vh; width: 11vw; height: 12vh; background: #26344d; }
+  #ok { box-shadow: inset 0 0 0 0.5vh var(--vert); }
+  #ko { box-shadow: inset 0 0 0 0.5vh var(--rouge); }
+  #prof { display: flex; align-items: center; gap: 1vw; font-size: 2.2vh; color: var(--gris); }
+  #prof button { background: #1f2a3d; color: var(--gris); padding: 0.5em 0.9em; }
+  #peekval { min-width: 4em; text-align: center; font-weight: 700; color: var(--texte); }
+
+  /* ---------- Fin ---------- */
+  #end { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4vh; }
+  #winner { font-size: 10vh; font-weight: 800; text-align: center; padding: 0 3vw; }
+  #final { font-size: 6vh; }
+  #end .btns { display: flex; gap: 3vw; }
+  #end button { font-size: 4vh; padding: 0.5em 1.4em; background: #26344d; }
+  #again { background: var(--vert) !important; }
+</style>
+</head>
+<body>
+
+<section id="setup">
+  <h1>Défi Buzzer <span>6e</span></h1>
+  <div class="teams">
+    <label class="tset rouge">Équipe de gauche<input id="name0" value="Rouge" maxlength="16"></label>
+    <label class="tset bleu">Équipe de droite<input id="name1" value="Bleu" maxlength="16"></label>
+  </div>
+  <label>Premier à <input id="target" type="number" min="1" max="50" value="10"> points</label>
+  <fieldset id="themes"><legend>Thèmes</legend></fieldset>
+  <button id="play">⛶ Plein écran + Jouer</button>
+  <p class="hint">Un buzzeur par équipe, différent à chaque question.<br>
+    Toucher avant l'ouverture des buzzers bloque l'équipe pour la question.</p>
+</section>
+
+<section id="game" hidden>
+  <div class="zone" id="z0">
+    <div class="zname"></div>
+    <div class="zscore">0</div>
+    <div class="adj"><button data-d="-1">−1</button><button data-d="1">+1</button></div>
+    <div class="zlabel"></div>
+    <div class="zchrono"></div>
+  </div>
+
+  <div class="center">
+    <div class="top"><span id="goal"></span><span id="qnum"></span></div>
+    <div id="notice"></div>
+    <div id="card"><div id="question"></div><div id="result"></div></div>
+    <div id="status"></div>
+    <div id="judge"><button id="ok" title="Bonne réponse">✅</button><button id="ko" title="Mauvaise réponse">❌</button></div>
+    <div id="prof">
+      <button id="peek">👁 réponse</button><span id="peekval"></span>
+      <button id="skip">⏭ Passer</button>
+      <button id="quit" title="Arrêter la partie">✕</button>
+    </div>
+  </div>
+
+  <div class="zone" id="z1">
+    <div class="zname"></div>
+    <div class="zscore">0</div>
+    <div class="adj"><button data-d="-1">−1</button><button data-d="1">+1</button></div>
+    <div class="zlabel"></div>
+    <div class="zchrono"></div>
+  </div>
+</section>
+
+<section id="end" hidden>
+  <div id="winner"></div>
+  <div id="final"></div>
+  <div class="btns"><button id="again">Rejouer</button><button id="back">Réglages</button></div>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const DELAI_OUVERTURE = 1000; // ms avant ouverture des buzzers
+const CHRONO = 3;             // secondes après un buzz
+const DUREE_REPONSE = 2000;   // ms d'affichage de la réponse
+
+const S = {
+  names: ["Rouge", "Bleu"], target: 10, themes: [],
+  scores: [0, 0], pool: [], last: null, cur: null, n: 0,
+  phase: "setup", // countdown | open | answering | reveal | end
+  hand: null, blocked: [false, false], rebound: false,
+  chrono: 0, chronoInt: null, timers: [], revealMsg: "",
+};
+
+/* ---------- Réglages ---------- */
+for (const [key, label] of Object.entries(THEMES)) {
+  const n = QUESTIONS.filter((q) => q.t === key).length;
+  const l = document.createElement("label");
+  l.innerHTML = `<input type="checkbox" value="${key}" checked> ${label} <small>(${n})</small>`;
+  $("themes").appendChild(l);
+}
+
+function showScreen(id) {
+  for (const s of ["setup", "game", "end"]) $(s).hidden = s !== id;
+}
+
+function start() {
+  const themes = [...document.querySelectorAll("#themes input:checked")].map((i) => i.value);
+  if (!themes.length) { alert("Cochez au moins un thème."); return; }
+  S.themes = themes;
+  S.names = [$("name0").value.trim() || "Rouge", $("name1").value.trim() || "Bleu"];
+  S.target = Math.max(1, Math.min(50, parseInt($("target").value, 10) || 10));
+  newGame();
+  const el = document.documentElement;
+  if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen().catch(() => {});
+}
+
+function newGame() {
+  S.scores = [0, 0]; S.pool = []; S.last = null; S.n = 0;
+  document.querySelectorAll(".zname").forEach((z, i) => (z.textContent = S.names[i]));
+  $("goal").textContent = `Premier à ${S.target} point${S.target > 1 ? "s" : ""}`;
+  showScreen("game");
+  nextQuestion();
+}
+
+/* ---------- Tirage ---------- */
+function refill() {
+  const p = QUESTIONS.filter((q) => S.themes.includes(q.t));
+  for (let i = p.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [p[i], p[j]] = [p[j], p[i]];
+  }
+  // éviter de reposer tout de suite la dernière question
+  if (p.length > 1 && p[p.length - 1] === S.last) [p[0], p[p.length - 1]] = [p[p.length - 1], p[0]];
+  S.pool = p;
+}
+function draw() {
+  if (!S.pool.length) refill();
+  return (S.last = S.pool.pop());
+}
+
+/* ---------- Minuteries ---------- */
+function clearTimers() {
+  S.timers.forEach(clearTimeout); S.timers = [];
+  clearInterval(S.chronoInt); S.chronoInt = null;
+}
+function later(fn, ms) { S.timers.push(setTimeout(fn, ms)); }
+
+/* ---------- Déroulé ---------- */
+function nextQuestion() {
+  clearTimers();
+  S.cur = draw(); S.n++;
+  S.hand = null; S.blocked = [false, false]; S.rebound = false;
+  S.phase = "countdown";
+  setQuestion(S.cur.q);
+  $("result").textContent = "";
+  $("peekval").textContent = "";
+  render();
+  later(() => { S.phase = "open"; render(); }, DELAI_OUVERTURE);
+}
+
+function setQuestion(txt) {
+  const q = $("question");
+  q.textContent = txt;
+  // taille adaptée à la longueur pour tenir dans la colonne centrale
+  const vw = Math.min(9, 38 / (txt.length * 0.58));
+  q.style.fontSize = `min(${vw.toFixed(2)}vw, 18vh)`;
+}
+
+function buzz(t) {
+  if (S.phase === "countdown") {
+    if (!S.blocked[t]) { S.blocked[t] = true; render(); }
+    return;
+  }
+  if (S.phase !== "open" || S.blocked[t]) return;
+  giveHand(t);
+}
+
+function giveHand(t) {
+  S.phase = "answering"; S.hand = t;
+  clearInterval(S.chronoInt);
+  S.chrono = CHRONO;
+  S.chronoInt = setInterval(() => {
+    S.chrono = Math.max(0, S.chrono - 1);
+    if (S.chrono === 0) clearInterval(S.chronoInt);
+    render();
+  }, 1000);
+  render();
+}
+
+function judge(ok) {
+  if (S.phase !== "answering") return;
+  const t = S.hand;
+  if (ok) {
+    S.scores[t]++;
+    reveal(`✅ +1 pour ${S.names[t]}`);
+  } else {
+    S.blocked[t] = true;
+    const o = 1 - t;
+    if (!S.blocked[o]) { S.rebound = true; giveHand(o); }
+    else reveal("Personne ne marque");
+  }
+}
+
+function skip() {
+  if (!["countdown", "open", "answering"].includes(S.phase)) return;
+  reveal("Personne ne marque");
+}
+
+function reveal(msg) {
+  clearTimers();
+  S.phase = "reveal"; S.hand = null; S.revealMsg = msg;
+  $("result").textContent = `Réponse : ${S.cur.r}`;
+  render();
+  later(() => {
+    if (S.scores.some((s) => s >= S.target)) finish();
+    else nextQuestion();
+  }, DUREE_REPONSE);
+}
+
+function adjust(t, d) {
+  if (!["countdown", "open", "answering", "reveal"].includes(S.phase)) return;
+  S.scores[t] = Math.max(0, S.scores[t] + d);
+  render();
+  if (S.phase !== "reveal" && S.scores[t] >= S.target) finish();
+}
+
+function finish() {
+  clearTimers();
+  S.phase = "end";
+  const [a, b] = S.scores;
+  const w = a === b ? null : a > b ? 0 : 1;
+  const win = $("winner");
+  win.textContent = w === null ? "Égalité !" : `🏆 Victoire de ${S.names[w]} !`;
+  win.style.color = w === null ? "" : w === 0 ? "var(--rouge)" : "var(--bleu)";
+  $("final").textContent = `${S.names[0]} ${a} – ${b} ${S.names[1]}`;
+  showScreen("end");
+}
+
+function quit() {
+  if (!confirm("Arrêter la partie et revenir aux réglages ?")) return;
+  clearTimers(); S.phase = "setup"; showScreen("setup");
+}
+
+/* ---------- Affichage ---------- */
+function render() {
+  const p = S.phase;
+  [0, 1].forEach((t) => {
+    const z = $("z" + t);
+    const blocked = S.blocked[t];
+    const hand = p === "answering" && S.hand === t;
+    z.className = "zone";
+    if (blocked && p !== "reveal") z.classList.add("blocked");
+    else if (hand) z.classList.add("hand");
+    else if (p === "open") z.classList.add("open");
+    else if (p === "answering") z.classList.add("dim");
+    z.querySelector(".zscore").textContent = S.scores[t];
+    let label = "";
+    if (p === "reveal") label = "";
+    else if (blocked) label = "🔒 Bloqué";
+    else if (hand) label = "À vous !";
+    else if (p === "open") label = "BUZZ !";
+    else if (p === "countdown") label = "…";
+    z.querySelector(".zlabel").textContent = label;
+    const c = z.querySelector(".zchrono");
+    c.textContent = hand ? (S.chrono > 0 ? S.chrono : "⏱ 0") : "";
+    c.classList.toggle("zero", hand && S.chrono === 0);
+  });
+
+  $("qnum").textContent = `Question n° ${S.n}`;
+  $("notice").textContent = p === "countdown" || p === "open" ? "Buzzeur suivant !" : "";
+
+  let st = "";
+  if (p === "countdown") st = "Préparez-vous…";
+  else if (p === "open") st = "Buzzez !";
+  else if (p === "answering") st = `${S.rebound ? "Rebond : main" : "Main"} à ${S.names[S.hand]}`;
+  else if (p === "reveal") st = S.revealMsg;
+  $("status").textContent = st;
+
+  $("judge").style.visibility = p === "answering" ? "visible" : "hidden";
+}
+
+/* ---------- Événements ---------- */
+[0, 1].forEach((t) => {
+  const z = $("z" + t);
+  z.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".adj")) return;
+    e.preventDefault();
+    buzz(t);
+  });
+  z.querySelectorAll(".adj button").forEach((b) =>
+    b.addEventListener("click", () => adjust(t, Number(b.dataset.d))));
+});
+$("ok").addEventListener("click", () => judge(true));
+$("ko").addEventListener("click", () => judge(false));
+$("skip").addEventListener("click", skip);
+$("peek").addEventListener("click", () => {
+  const v = $("peekval");
+  v.textContent = v.textContent || !S.cur ? "" : S.cur.r;
+});
+$("quit").addEventListener("click", quit);
+$("play").addEventListener("click", start);
+$("again").addEventListener("click", newGame);
+$("back").addEventListener("click", () => showScreen("setup"));
+document.addEventListener("contextmenu", (e) => e.preventDefault());
+</script>
+</body>
+</html>
