@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cadenas à déduction</title>
+<meta name="claude:search" content="Jeu de logique pour élèves de 6e : retrouver le code secret d'un cadenas (chiffres ou couleurs) à partir d'indices bien placé / mal placé. L'énoncé est à gauche, le cadenas interactif avec son pavé à droite ; six niveaux, défis aléatoires et mode professeur avec impression. Proche du Mastermind et des énigmes de type escape game.">
+<style>
+/* =====================================================================
+   STYLES — écran (ordinateur + tablette) puis impression A4
+   ===================================================================== */
+:root{
+  --bg:#eaf0f8; --ink:#14213d; --muted:#55607a; --card:#fff;
+  --accent:#1f5fd1; --accent-d:#173f8c; --ok:#1d9a52; --bad:#d23c3c;
+  --paper:#fffdf6; --rule:#cddcf2; --margin:#e5484d; --pen:#1b3d9a;
+  --radius:16px; --shadow:0 4px 18px rgba(20,33,61,.12);
+  --hand:"Comic Sans MS","Chalkboard SE","Comic Neue","Segoe Print","Bradley Hand",cursive;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);
+  -webkit-tap-highlight-color:transparent;line-height:1.35}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid #ffb703;outline-offset:2px}
+
+/* ---------- Boutons génériques ---------- */
+.btn{border:2px solid var(--ink);border-radius:12px;padding:10px 16px;font-weight:700;background:#fff;min-height:48px;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;transition:transform .08s,background .15s}
+.btn:active:not(:disabled){transform:scale(.97)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--accent-d)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.btn.light{background:transparent;border-color:#fff;color:#fff}
+.btn.small{min-height:38px;padding:6px 12px;font-size:.92rem}
+.btn:disabled{opacity:.4}
+
+/* ---------- Barre du haut ---------- */
+.topbar{display:flex;align-items:center;gap:12px;padding:8px 16px;background:var(--ink);color:#fff;min-height:60px;flex-wrap:wrap}
+.topbar h1{font-size:1.15rem;margin:0;flex:1;min-width:160px}
+.topbar h1 small{display:block;font-weight:400;opacity:.75;font-size:.8rem}
+.progress{display:flex;gap:4px;align-items:center}
+.progress svg{width:26px;height:30px}
+.timer{font-variant-numeric:tabular-nums;font-weight:700;background:rgba(255,255,255,.12);padding:6px 10px;border-radius:10px}
+
+/* ---------- Écran de jeu : énoncé à gauche, cadenas à droite ---------- */
+.game{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(300px,1fr);gap:14px;padding:12px 14px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 20px}
+.statement h2,.lockzone h2{margin:0 0 8px;font-size:1.05rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.rule{margin:0 0 6px;font-size:1.05rem}
+.legend{margin:0 0 12px;padding-left:20px;font-size:.98rem}
+.legend li{margin:2px 0}
+
+/* Indices façon cahier : lignes bleues + marge rouge */
+.clues{list-style:none;margin:0;padding:6px 8px 6px 44px;background:var(--paper);border:1px solid #e6e0cc;border-radius:10px;position:relative;
+  background-image:repeating-linear-gradient(to bottom,transparent 0 31px,var(--rule) 31px 32px)}
+.clues::before{content:"";position:absolute;left:34px;top:0;bottom:0;width:2px;background:var(--margin);opacity:.7}
+.clue{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px;padding:5px 0;min-height:52px}
+.clue .num{position:absolute;left:10px;font-weight:700;color:var(--margin);font-size:.95rem}
+.clue{position:relative}
+.clue .num{left:-34px}
+.prop{display:flex;gap:6px;flex-wrap:nowrap}
+.cell{width:40px;height:44px;border:2.5px solid var(--ink);border-radius:8px;background:#fff;display:flex;align-items:center;justify-content:center;
+  font-size:1.6rem;font-weight:800;font-variant-numeric:tabular-nums}
+.dotw{display:flex;flex-direction:column;align-items:center;width:52px}
+.dot{width:36px;height:36px;border-radius:50%;border:2.5px solid var(--ink);box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.dotw small{font-size:.72rem;font-weight:700;margin-top:2px}
+.res{font-family:var(--hand);color:var(--pen);font-size:1.28rem;font-weight:700;line-height:1.15}
+
+
+/* ---------- Zone cadenas ---------- */
+.lockzone{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:22px}
+#lockSvg{width:100%;max-width:340px;height:auto;max-height:min(31vh,250px);overflow:visible}
+.shackle{transform-box:view-box;transition:transform .7s cubic-bezier(.3,1.6,.5,1)}
+.open .shackle{transform:translateY(-30px) rotate(28deg)}
+.slot{transition:fill .2s,stroke .2s}
+.slot.active{stroke:var(--accent);stroke-width:5;animation:blink 1s infinite}
+@keyframes blink{50%{stroke-opacity:.25}}
+.wrong .slot{stroke:var(--bad);stroke-width:5}
+.open .slot{stroke:var(--ok);stroke-width:5}
+.shake{animation:shake .5s}
+@keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-14px) rotate(-3deg)}40%{transform:translateX(12px) rotate(3deg)}
+  60%{transform:translateX(-8px)}80%{transform:translateX(6px)}}
+.msg{min-height:2.4em;margin:0;text-align:center;font-weight:700;font-size:1.1rem;display:flex;align-items:center}
+.msg.bad{color:var(--bad)} .msg.good{color:var(--ok);font-size:1.5rem}
+.tries{margin:0;color:var(--muted);font-size:.95rem}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%;max-width:330px}
+.key{min-height:clamp(46px,6.8vh,66px);border-radius:14px;border:2.5px solid var(--ink);background:#fff;font-size:1.8rem;font-weight:800;
+  box-shadow:0 4px 0 var(--ink);transition:transform .06s,box-shadow .06s}
+.key:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.key:disabled{opacity:.3;box-shadow:none}
+.key.zero{grid-column:2}
+.key.open{font-size:1.05rem;background:var(--accent);border-color:var(--accent-d);color:#fff;box-shadow:0 4px 0 var(--accent-d)}
+.key.open:disabled{background:#fff;color:var(--ink);border-color:var(--ink)}
+.key.wide{grid-column:1 / -1;min-height:52px}
+.key.color{font-size:1rem;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:clamp(64px,9vh,84px)}
+.key.color .sw{width:36px;height:36px;border-radius:50%;border:2.5px solid var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%;max-width:520px;margin-top:4px}
+.actions .btn{flex:1 1 auto;padding:8px 12px;font-size:.95rem}
+.next{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%}
+.next p{margin:0;font-size:1.05rem}
+
+/* ---------- Accueil ---------- */
+.home{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+.hero{text-align:center;margin:10px 0 18px}
+.hero h1{font-size:clamp(1.8rem,4vw,2.6rem);margin:0}
+.hero p{margin:6px 0 14px;color:var(--muted);font-size:1.1rem}
+.levels{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:14px 0 6px}
+@media (max-width:900px){.levels{grid-template-columns:repeat(3,1fr)}}
+@media (max-width:480px){.levels{grid-template-columns:repeat(2,1fr)}}
+.lvl{background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:12px 10px;display:flex;flex-direction:column;align-items:center;gap:4px;
+  box-shadow:0 4px 0 var(--ink);text-align:center}
+.lvl:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+.lvl svg{width:44px;height:52px}
+.lvl b{font-size:1.05rem}
+.lvl span{font-size:.88rem;color:var(--muted)}
+.lvl.done{border-color:var(--ok);box-shadow:0 4px 0 var(--ok)}
+.panel{background:#fff;border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px}
+.panel h2{margin:0 0 10px;font-size:1.15rem}
+.row-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.opt{display:flex;align-items:center;gap:10px;font-weight:600}
+.opt input{width:24px;height:24px}
+.foot{text-align:center;margin-top:18px}
+.linkbtn{background:none;border:none;color:var(--muted);text-decoration:underline;padding:8px}
+
+/* ---------- Mode professeur ---------- */
+.prof table{border-collapse:collapse;width:100%;font-size:.95rem}
+.prof th,.prof td{border-bottom:1px solid #dde3ee;padding:6px 8px;text-align:left;vertical-align:middle}
+.chips{display:inline-flex;gap:4px;align-items:center}
+.chip{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:30px;padding:0 6px;border:2px solid var(--ink);border-radius:6px;font-weight:800;background:#fff}
+.chip.c{border-radius:50%;width:28px;min-width:28px;padding:0}
+.sol .chip{background:#e7f7ee;border-color:var(--ok)}
+.field{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:.92rem}
+.field input,.field select{font:inherit;padding:8px 10px;border:2px solid #9aa6bf;border-radius:10px;min-height:44px}
+.url{font-family:ui-monospace,monospace;font-size:.75rem;color:var(--muted);word-break:break-all}
+.note{color:var(--muted);font-size:.9rem;margin:6px 0 0}
+
+/* ---------- Fenêtre modale (code professeur) ---------- */
+.modal{position:fixed;inset:0;background:rgba(10,18,36,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal .box{background:#fff;border-radius:var(--radius);padding:20px;max-width:380px;width:100%;box-shadow:var(--shadow)}
+.modal h2{margin:0 0 10px}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:40}
+
+/* ---------- Écran étroit : énoncé au-dessus, cadenas dessous ---------- */
+@media (max-width:760px){
+  .game{grid-template-columns:1fr;padding:10px;gap:10px}
+  .cell{width:36px;height:40px;font-size:1.35rem}
+  .dotw{width:46px} .dot{width:30px;height:30px}
+  .res{font-size:1.15rem}
+  .clues{padding-left:36px}
+  .clues::before{left:28px}
+  .clue .num{left:-28px}
+}
+@media (max-width:480px){
+  .clue{grid-template-columns:1fr;gap:4px}
+  .res{font-size:1.1rem}
+}
+@media (max-width:420px){
+  .cell{width:31px;height:36px;font-size:1.2rem}
+  .prop{gap:4px}
+}
+
+/* =====================================================================
+   IMPRESSION A4 — énoncé + indices + « Mon code », jamais de solution
+   ===================================================================== */
+#printArea{display:none}
+@media print{
+  @page{size:A4 portrait;margin:12mm}
+  html,body{background:#fff!important}
+  body>*:not(#printArea){display:none!important}
+  #printArea{display:block!important;color:#000;font-family:Arial,Helvetica,sans-serif}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .sheet{break-inside:avoid;page-break-inside:avoid;border:1.6px solid #000;border-radius:3mm;padding:4mm 6mm;margin:0 0 5mm}
+  .sheet h2{margin:0 0 1.5mm;font-size:13.5pt}
+  .sheet h2 small{font-weight:normal;font-size:8.5pt;color:#555;float:right;margin-top:1.5mm}
+  .sheet .prule{margin:0 0 1mm;font-size:10.5pt}
+  .sheet ul{margin:0 0 2mm;padding-left:6mm;font-size:10pt}
+  .ptab{border-collapse:collapse;width:100%}
+  .ptab td{border-bottom:.3mm solid #9bb3d9;padding:1mm 2mm;vertical-align:middle}
+  .ptab td.n{width:8mm;color:#c0392b;font-weight:bold;border-right:.5mm solid #e5484d}
+  .ptab td.r{font-size:12.5pt;font-weight:bold;font-style:italic;color:#1b3d9a}
+  .pcells{display:flex;gap:1.5mm}
+  .pc{width:8.5mm;height:9mm;border:.5mm solid #000;border-radius:1.2mm;display:flex;align-items:center;justify-content:center;font-size:15pt;font-weight:bold}
+  .pd{display:flex;flex-direction:column;align-items:center;width:13mm}
+  .pd i{width:6.5mm;height:6.5mm;border-radius:50%;border:.5mm solid #000;display:block}
+  .pd small{font-size:7pt;font-weight:bold}
+  .pmy{display:flex;align-items:center;gap:3mm;margin-top:3mm;font-size:12pt;font-weight:bold}
+  .pmy .pc{width:11mm;height:12mm}
+  .pmy .pc.round{border-radius:50%;width:12mm}
+}
+</style>
+</head>
+<body>
+
+<!-- ======================= ÉCRAN D'ACCUEIL ======================= -->
+<section id="home" class="home" aria-label="Accueil">
+  <div class="hero">
+    <h1>🔒 Cadenas à déduction</h1>
+    <p>Lis les indices, raisonne… et ouvre les 6 cadenas !</p>
+    <button id="btnStart" class="btn primary" style="font-size:1.2rem;padding:14px 26px">▶ Commencer le parcours</button>
+  </div>
+
+  <div class="panel">
+    <h2>Les 6 niveaux <span id="homeCount" style="font-weight:400;color:var(--muted)"></span></h2>
+    <div id="levelGrid" class="levels"></div>
+  </div>
+
+  <div class="panel">
+    <h2>🎲 Défi aléatoire</h2>
+    <p class="note" style="margin:0 0 10px">Une nouvelle énigme à solution unique, fabriquée pour toi.</p>
+    <div class="row-btns" id="defiBtns"></div>
+  </div>
+
+  <div class="panel">
+    <h2>⚙️ Options</h2>
+    <div class="row-btns">
+      <label class="opt"><input type="checkbox" id="optTimer"> Afficher un chronomètre</label>
+      <button id="btnReset" class="btn small">Effacer ma progression</button>
+    </div>
+  </div>
+
+  <div class="foot"><button id="btnProf" class="linkbtn">Mode professeur</button></div>
+</section>
+
+<!-- ======================= ÉCRAN DE JEU ======================= -->
+<section id="gameScreen" hidden>
+  <header class="topbar">
+    <button id="btnHome" class="btn light small" aria-label="Retour à l'accueil">⌂ Accueil</button>
+    <h1 id="gameTitle"></h1>
+    <div id="timer" class="timer" hidden>⏱ 00:00</div>
+    <div id="progress" class="progress" aria-label="Cadenas ouverts"></div>
+  </header>
+
+  <main class="game">
+    <!-- Énoncé -->
+    <section class="card statement" aria-label="Énoncé">
+      <h2>Énoncé</h2>
+      <div id="ruleBox"></div>
+      <ol id="clueList" class="clues"></ol>
+    </section>
+
+    <!-- Cadenas -->
+    <section class="card lockzone" aria-label="Cadenas">
+      <svg id="lockSvg" role="img" aria-label="Cadenas"></svg>
+      <p id="msg" class="msg" aria-live="polite"></p>
+      <p class="tries">Essais ratés : <b id="tries">0</b></p>
+      <div id="pad" class="pad"></div>
+      <div id="actions" class="actions">
+        <button id="btnBack" class="btn">⌫ Effacer la dernière saisie</button>
+        <button id="btnClear" class="btn">↺ Recommencer</button>
+      </div>
+      <div id="nextBox" class="next" hidden></div>
+    </section>
+  </main>
+</section>
+
+<!-- ======================= MODE PROFESSEUR ======================= -->
+<section id="profScreen" hidden>
+  <header class="topbar">
+    <button id="btnProfHome" class="btn light small">⌂ Quitter le mode professeur</button>
+    <h1>Mode professeur</h1>
+  </header>
+  <div id="profBody" class="home prof"></div>
+</section>
+
+<!-- Fenêtre « code professeur » -->
+<div id="modal" class="modal" hidden>
+  <form class="box" id="profForm">
+    <h2>Code professeur</h2>
+    <label class="field">Code d'accès
+      <input id="profCode" type="password" autocomplete="off" required>
+    </label>
+    <p id="profErr" class="note" style="color:var(--bad)"></p>
+    <div class="row-btns" style="justify-content:flex-end;margin-top:8px">
+      <button type="button" id="profCancel" class="btn small">Annuler</button>
+      <button type="submit" class="btn primary small">Entrer</button>
+    </div>
+  </form>
+</div>
+
+<canvas id="confetti"></canvas>
+<div id="printArea"></div>
+
+<!-- =====================================================================
+     NOYAU — fonctions PURES (sans DOM), testées par test/test.js sous Node.
+     Ne rien mettre ici qui touche à la page.
+     ===================================================================== -->
+<script id="core">
+const Core = (function () {
+  'use strict';
+
+  /** Les 6 couleurs du mode couleurs (index 0..5 = valeur du code). */
+  const COLORS = [
+    { key: 'R', name: 'Rouge',  hex: '#e3262e', text: '#fff' },
+    { key: 'O', name: 'Orange', hex: '#f58a07', text: '#1b1b1b' },
+    { key: 'J', name: 'Jaune',  hex: '#ffd400', text: '#1b1b1b' },
+    { key: 'V', name: 'Vert',   hex: '#22a046', text: '#fff' },
+    { key: 'B', name: 'Bleu',   hex: '#1e63d6', text: '#fff' },
+    { key: 'N', name: 'Noir',   hex: '#1b1b1b', text: '#fff' }
+  ];
+
+  /** Types d'énigmes : k = taille de l'alphabet, n = longueur du code. */
+  const TYPES = {
+    c3: { kind: 'colors', k: 6,  n: 3, label: '3 couleurs', minClues: 3 },
+    d3: { kind: 'digits', k: 10, n: 3, label: '3 chiffres', minClues: 4 },
+    d4: { kind: 'digits', k: 10, n: 4, label: '4 chiffres', minClues: 4 },
+    d5: { kind: 'digits', k: 10, n: 5, label: '5 chiffres', minClues: 5 }
+  };
+
+  /**
+   * Indice d'une proposition P face au secret S (éléments tous différents).
+   * t = nombre d'éléments de P présents dans S (où qu'ils soient)
+   * w = nombre d'éléments de P bien placés
+   */
+  function feedback(secret, guess) {
+    let t = 0, w = 0;
+    for (let i = 0; i < guess.length; i++) {
+      if (secret.indexOf(guess[i]) !== -1) t++;
+      if (secret[i] === guess[i]) w++;
+    }
+    return { t: t, w: w };
+  }
+
+  /** Texte de l'indice, accordé au féminin pour les couleurs. */
+  function clueLabel(t, w, fem) {
+    const bon = (x) => (fem ? 'bonne' : 'bon') + (x > 1 ? 's' : '');
+    const place = (x) => 'placé' + (fem ? 'e' : '') + (x > 1 ? 's' : '');
+    if (t === 0) return "Rien n'est bon";
+    if (w === 0) return t + ' ' + bon(t) + ', mal ' + place(t);
+    if (w === t) return t + ' ' + bon(t) + ', bien ' + place(t);
+    if (w === 1) return t + ' ' + bon(t) + ', ' + (fem ? 'une seule' : 'un seul') + ' bien ' + place(1);
+    return t + ' ' + bon(t) + ', dont ' + w + ' bien ' + place(w);
+  }
+
+  /** Tous les codes de n éléments distincts pris dans 0..k-1 (mis en cache). */
+  const _cache = {};
+  function allCodes(k, n) {
+    const key = k + ':' + n;
+    if (_cache[key]) return _cache[key];
+    const out = [], cur = [], used = new Array(k).fill(false);
+    (function rec() {
+      if (cur.length === n) { out.push(cur.slice()); return; }
+      for (let d = 0; d < k; d++) {
+        if (used[d]) continue;
+        used[d] = true; cur.push(d); rec(); cur.pop(); used[d] = false;
+      }
+    })();
+    return (_cache[key] = out);
+  }
+
+  /** Le code est-il compatible avec tous les indices ? */
+  function consistent(code, clues) {
+    for (const c of clues) {
+      const f = feedback(code, c.g);
+      if (f.t !== c.t || f.w !== c.w) return false;
+    }
+    return true;
+  }
+
+  /** Force brute : liste des codes compatibles (on peut s'arrêter à `limit`). */
+  function solve(clues, k, n, limit) {
+    const res = [];
+    const lim = limit || Infinity;
+    for (const code of allCodes(k, n)) {
+      if (consistent(code, clues)) { res.push(code); if (res.length >= lim) break; }
+    }
+    return res;
+  }
+
+  /** Minimalité : retirer n'importe quel indice doit laisser ≥ 2 solutions. */
+  function isMinimal(clues, k, n) {
+    for (let i = 0; i < clues.length; i++) {
+      const rest = clues.filter((_, j) => j !== i);
+      if (solve(rest, k, n, 2).length < 2) return false;
+    }
+    return true;
+  }
+
+  /* ---------- Hachage (simple, suffisant pour ne pas exposer les solutions) ---------- */
+  function hashString(s) {               // FNV-1a 32 bits
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return h >>> 0;
+  }
+  function codeHash(code) { return hashString('cadenas6e:' + code.join(',')).toString(36); }
+
+  /* ---------- Hasard reproductible (graine) ---------- */
+  function makeRng(seed) {               // mulberry32
+    let a = hashString(String(seed));
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function randCode(rng, k, n) {         // n éléments distincts (Fisher-Yates partiel)
+    const pool = []; for (let i = 0; i < k; i++) pool.push(i);
+    for (let i = 0; i < n; i++) {
+      const j = i + Math.floor(rng() * (k - i));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    return pool.slice(0, n);
+  }
+
+  /** Tirage d'un type d'indice (t, w) imposé, pondéré pour varier sans être trop facile. */
+  function pickClueType(rng, n) {
+    const list = [];
+    for (let t = 0; t <= n; t++) for (let w = 0; w <= t; w++) {
+      if (t === n && w >= n - 1) continue;            // le code lui-même / impossible
+      let weight = 2;
+      if (t === 0) weight = 1;                        // « rien n'est bon » : utile mais pas trop
+      else if (t === n) weight = 0.2;                 // tous présents : très fort
+      else if (n >= 4 && t === n - 1) weight = 0.8;   // presque tous présents : fort
+      else if (w === t) weight = 1.2;
+      list.push({ t: t, w: w, weight: weight });
+    }
+    let r = rng() * list.reduce((s, x) => s + x.weight, 0);
+    for (const x of list) { r -= x.weight; if (r <= 0) return x; }
+    return list[list.length - 1];
+  }
+
+  /**
+   * Pour chaque code ≠ secret : masque binaire des indices qu'il contredit.
+   * Un sous-ensemble S d'indices donne une solution unique ⇔ tout masque
+   * coupe S (m & S ≠ 0). Cela évite de relancer la force brute à chaque essai.
+   */
+  function violationMasks(secret, clues, k, n) {
+    const key = secret.join(','), masks = [];
+    for (const code of allCodes(k, n)) {
+      if (code.join(',') === key) continue;
+      let m = 0;
+      for (let i = 0; i < clues.length; i++) {
+        const f = feedback(code, clues[i].g);
+        if (f.t !== clues[i].t || f.w !== clues[i].w) m |= (1 << i);
+      }
+      masks.push(m);
+    }
+    return masks;
+  }
+
+  /** Retire un à un les indices superflus (ordre aléatoire) → ensemble minimal. */
+  function minimise(secret, clues, k, n, rng) {
+    const masks = violationMasks(secret, clues, k, n);
+    let S = (1 << clues.length) - 1;
+    const order = clues.map((_, i) => i).sort(() => rng() - 0.5);
+    for (const idx of order) {
+      const S2 = S & ~(1 << idx);
+      if (masks.every((m) => (m & S2) !== 0)) S = S2;   // toujours unique sans lui → on le retire
+    }
+    // Minimalité : chaque indice gardé est le SEUL à éliminer au moins un code
+    const minimal = clues.every((_, i) => !(S & (1 << i)) || masks.some((m) => (m & S) === (1 << i)));
+    return { clues: clues.filter((_, i) => S & (1 << i)), minimal: minimal };
+  }
+
+  /**
+   * Génère une énigme à solution UNIQUE et indices MINIMAUX.
+   * 1) secret au hasard ; 2) propositions au hasard avec un (t,w) imposé ;
+   * 3) filtrage par force brute après chaque ajout ; 4) arrêt quand il reste
+   * le secret seul ; 5) minimisation puis vérification de la minimalité.
+   * Même graine ⇒ même énigme. La solution n'est renvoyée que hachée.
+   */
+  function generate(typeKey, seed) {
+    const T = TYPES[typeKey];
+    if (!T) throw new Error('Type inconnu : ' + typeKey);
+    const rng = makeRng(typeKey + '|' + seed);
+    const maxClues = T.n + 5;
+    for (let attempt = 0; attempt < 400; attempt++) {
+      const secret = randCode(rng, T.k, T.n);
+      let cands = allCodes(T.k, T.n);
+      const clues = [], seen = new Set([secret.join('')]);
+      let nothingUsed = false, guard = 0;
+      while (cands.length > 1 && clues.length < maxClues && guard++ < 400) {
+        const want = pickClueType(rng, T.n);
+        if (want.t === 0 && nothingUsed) continue;    // un seul « rien n'est bon »
+        let g = null;
+        for (let j = 0; j < 80 && !g; j++) {
+          const c = randCode(rng, T.k, T.n);
+          if (seen.has(c.join(''))) continue;          // pas de doublon
+          const f = feedback(secret, c);
+          if (f.t === want.t && f.w === want.w) g = c;
+        }
+        if (!g) continue;
+        const next = cands.filter((c) => { const f = feedback(c, g); return f.t === want.t && f.w === want.w; });
+        if (next.length === cands.length) continue;    // indice inutile
+        seen.add(g.join(''));
+        clues.push({ g: g, t: want.t, w: want.w });
+        if (want.t === 0) nothingUsed = true;
+        cands = next;
+      }
+      if (cands.length !== 1) continue;
+      const res = minimise(secret, clues, T.k, T.n, rng);
+      if (res.clues.length < T.minClues) continue;    // trop facile : on recommence
+      if (!res.minimal) continue;                      // vérification de minimalité
+      if (solve(res.clues, T.k, T.n, 2).length !== 1) continue;   // ceinture + bretelles
+      return { type: typeKey, seed: String(seed), clues: res.clues, h: codeHash(secret) };
+    }
+    throw new Error('Génération impossible pour la graine ' + seed);
+  }
+
+  /* ---------- Les 6 niveaux du parcours (validés ; solutions stockées hachées) ----------
+     Couleurs : 0 Rouge, 1 Orange, 2 Jaune, 3 Vert, 4 Bleu, 5 Noir.                      */
+  const LEVELS = [
+    { id: 1, type: 'c3', name: 'Couleurs · niveau 1', h: 'ubi6q4', clues: [
+      { g: [4, 1, 5], t: 0, w: 0 }, { g: [2, 5, 3], t: 2, w: 0 },
+      { g: [1, 2, 0], t: 2, w: 0 }, { g: [0, 1, 2], t: 2, w: 1 } ] },
+    { id: 2, type: 'c3', name: 'Couleurs · niveau 2', h: '1e5bwl0', clues: [
+      { g: [3, 2, 4], t: 1, w: 0 }, { g: [3, 4, 0], t: 2, w: 1 },
+      { g: [3, 5, 1], t: 1, w: 1 }, { g: [5, 4, 2], t: 2, w: 0 } ] },
+    { id: 3, type: 'd3', name: 'Chiffres · niveau 1', h: '1lodcw7', clues: [
+      { g: [3, 0, 1], t: 0, w: 0 }, { g: [5, 6, 4], t: 1, w: 1 }, { g: [6, 0, 5], t: 1, w: 0 },
+      { g: [2, 3, 5], t: 2, w: 0 }, { g: [5, 7, 4], t: 2, w: 1 } ] },
+    { id: 4, type: 'd3', name: 'Chiffres · niveau 2', h: 'k1c9tk', clues: [
+      { g: [3, 1, 4], t: 1, w: 1 }, { g: [2, 5, 9], t: 1, w: 0 }, { g: [0, 4, 5], t: 2, w: 0 },
+      { g: [8, 1, 7], t: 0, w: 0 }, { g: [2, 4, 9], t: 2, w: 0 } ] },
+    { id: 5, type: 'd4', name: 'Chiffres · niveau 3', h: '6tpsq7', clues: [
+      { g: [9, 2, 5, 0], t: 0, w: 0 }, { g: [4, 9, 8, 1], t: 2, w: 0 }, { g: [4, 1, 7, 6], t: 2, w: 1 },
+      { g: [8, 6, 0, 2], t: 2, w: 0 }, { g: [0, 8, 6, 1], t: 3, w: 1 }, { g: [5, 9, 1, 3], t: 2, w: 1 } ] },
+    { id: 6, type: 'd5', name: 'Chiffres · niveau 4', h: 'cmxm94', clues: [
+      { g: [3, 0, 1, 2, 4], t: 2, w: 0 }, { g: [1, 3, 4, 6, 9], t: 2, w: 1 }, { g: [7, 8, 2, 0, 4], t: 3, w: 1 },
+      { g: [1, 2, 6, 5, 9], t: 3, w: 1 }, { g: [1, 4, 2, 7, 0], t: 3, w: 0 }, { g: [8, 2, 7, 9, 1], t: 3, w: 2 },
+      { g: [1, 0, 2, 3, 8], t: 1, w: 0 } ] }
+  ];
+
+  return { COLORS, TYPES, LEVELS, feedback, clueLabel, allCodes, consistent, solve, isMinimal,
+           hashString, codeHash, makeRng, randCode, generate };
+})();
+</script>
+
+<!-- =====================================================================
+     INTERFACE — tout ce qui touche à la page
+     ===================================================================== -->
+<script>
+(function () {
+  'use strict';
+  const { COLORS, TYPES, LEVELS } = Core;
+  const $ = (s) => document.querySelector(s);
+  // Code professeur par défaut, stocké seulement sous forme d'empreinte (illisible dans le source).
+  // Pour en changer : Core.hashString('prof:' + nouveauCode) dans la console, ou le formulaire du mode professeur.
+  const DEFAULT_PROF_HASH = 3152392339;
+
+  /* ---------- Sauvegarde locale (tolérante si le navigateur la refuse) ---------- */
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('cadenas6e.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('cadenas6e.' + k, JSON.stringify(v)); } catch (e) { /* hors-ligne strict : tant pis */ } }
+  };
+
+  const state = {
+    puzzle: null, mode: 'parcours', levelIndex: -1,
+    input: [], tries: 0, busy: false, solved: false,
+    timerOn: store.get('timer', false), t0: 0, timerId: null,
+    batch: [], profBatchType: 'd4'
+  };
+  let progress = store.get('progress', {});     // { idNiveau: { tries, time } }
+
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const typeOf = (p) => TYPES[p.type];
+  const isColors = (p) => typeOf(p).kind === 'colors';
+
+  /* ---------- Navigation entre écrans ---------- */
+  function show(id) {
+    for (const s of ['home', 'gameScreen', 'profScreen']) $('#' + s).hidden = (s !== id);
+    if (id !== 'profScreen') $('#profBody').innerHTML = '';   // les solutions quittent le DOM
+    if (id !== 'gameScreen') stopTimer();
+    stopConfetti();
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- Petits cadenas (progression) ---------- */
+  function miniLock(open) {
+    const col = open ? '#1d9a52' : '#9aa6bf';
+    const sh = open ? 'M8 22 V12 a8 8 0 0 1 16 0 V6' : 'M8 22 V14 a8 8 0 0 1 16 0 V22';
+    return '<svg viewBox="0 0 32 40" aria-hidden="true"><path d="' + sh + '" fill="none" stroke="' + col + '" stroke-width="4" stroke-linecap="round"/>' +
+      '<rect x="3" y="19" width="26" height="19" rx="4" fill="' + col + '"/>' +
+      (open ? '<path d="M10 28 l4 4 l8 -8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'
+            : '<circle cx="16" cy="28" r="3" fill="#fff"/>') + '</svg>';
+  }
+  function renderProgress() {
+    const html = LEVELS.map((l) => '<span title="' + esc(l.name) + (progress[l.id] ? ' — ouvert' : '') + '">' + miniLock(!!progress[l.id]) + '</span>').join('');
+    $('#progress').innerHTML = html;
+  }
+
+  /* =================== ACCUEIL =================== */
+  function renderHome() {
+    const done = LEVELS.filter((l) => progress[l.id]).length;
+    $('#homeCount').textContent = '— ' + done + ' / 6 cadenas ouverts';
+    $('#btnStart').textContent = done === 0 ? '▶ Commencer le parcours' : (done === 6 ? '▶ Rejouer le parcours' : '▶ Continuer le parcours');
+    $('#levelGrid').innerHTML = LEVELS.map((l, i) => {
+      const p = progress[l.id];
+      return '<button class="lvl' + (p ? ' done' : '') + '" data-lvl="' + i + '">' + miniLock(!!p) +
+        '<b>Niveau ' + l.id + '</b><span>' + typeOf(l).label + '</span>' +
+        '<span>' + (p ? 'Ouvert ✓ (' + p.tries + ' raté' + (p.tries > 1 ? 's' : '') + ')' : 'Fermé') + '</span></button>';
+    }).join('');
+    $('#defiBtns').innerHTML = Object.keys(TYPES).map((k) => '<button class="btn" data-defi="' + k + '">' + TYPES[k].label + '</button>').join('');
+    $('#optTimer').checked = state.timerOn;
+  }
+  $('#levelGrid').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lvl]'); if (b) openLevel(+b.dataset.lvl);
+  });
+  $('#defiBtns').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-defi]'); if (!b) return;
+    b.textContent = 'Fabrication…'; b.disabled = true;
+    setTimeout(() => startDefi(b.dataset.defi, Math.random().toString(36).slice(2, 7)), 30);
+  });
+  $('#btnStart').addEventListener('click', () => {
+    const i = LEVELS.findIndex((l) => !progress[l.id]);
+    openLevel(i === -1 ? 0 : i);
+  });
+  $('#optTimer').addEventListener('change', (e) => { state.timerOn = e.target.checked; store.set('timer', state.timerOn); });
+  let resetArmed = null;   // 1er clic : demande confirmation ; 2e clic dans les 4 s : efface
+  $('#btnReset').addEventListener('click', (e) => {
+    const b = e.currentTarget;
+    if (!resetArmed) {
+      b.textContent = 'Sûr ? Cliquer encore pour tout effacer';
+      resetArmed = setTimeout(() => { resetArmed = null; b.textContent = 'Effacer ma progression'; }, 4000);
+      return;
+    }
+    clearTimeout(resetArmed); resetArmed = null; b.textContent = 'Effacer ma progression';
+    progress = {}; store.set('progress', progress); renderHome();
+  });
+
+  function openLevel(i) { openPuzzle(LEVELS[i], 'parcours', i); }
+  function startDefi(type, seed) {
+    let p;
+    try { p = Core.generate(type, seed); } catch (e) { console.error(e); renderHome(); show('home'); return; }
+    openPuzzle(p, 'defi', -1);
+  }
+
+  /* =================== JEU =================== */
+  function openPuzzle(puz, mode, levelIndex) {
+    Object.assign(state, { puzzle: puz, mode: mode, levelIndex: levelIndex, input: [], tries: 0, busy: false, solved: false });
+    const T = typeOf(puz);
+    if (mode === 'parcours') $('#gameTitle').innerHTML = 'Niveau ' + puz.id + ' / 6 <small>' + esc(puz.name) + ' — cadenas à ' + T.label + '</small>';
+    else $('#gameTitle').innerHTML = (mode === 'prof' ? 'Essai professeur' : 'Défi aléatoire') +
+      ' <small>Cadenas à ' + T.label + ' — énigme « ' + esc(puz.seed) + ' »</small>';
+    renderStatement(puz);
+    buildLock(T.n);
+    renderPad();
+    $('#tries').textContent = '0';
+    setMsg('Entre le code dans le cadenas.', '');
+    $('#actions').hidden = false; $('#pad').hidden = false; $('#nextBox').hidden = true;
+    renderProgress();
+    show('gameScreen');
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    startTimer();
+    updateUI();
+  }
+
+  /** Énoncé : règle + liste des indices (style cahier). */
+  function renderStatement(puz) {
+    const T = typeOf(puz), fem = T.kind === 'colors';
+    const unit = fem ? 'couleurs' : 'chiffres', e = fem ? 'e' : '';
+    $('#ruleBox').innerHTML =
+      '<p class="rule">Trouve le <b>code secret de ' + T.n + ' ' + unit + '</b> du cadenas. Les ' + unit + ' du code sont <b>' +
+      (fem ? 'TOUTES DIFFÉRENTES' : 'TOUS DIFFÉRENTS') + '</b>.</p>' +
+      '<ul class="legend"><li><b>Bien placé' + e + '</b> = ' + (fem ? 'la bonne couleur' : 'le bon chiffre') + ' à la bonne case.</li>' +
+      '<li><b>Mal placé' + e + '</b> = ' + (fem ? 'la couleur' : 'le chiffre') + ' est dans le code, mais à une autre case.</li></ul>';
+    $('#clueList').innerHTML = puz.clues.map((c, i) =>
+      '<li class="clue"><span class="num">' + (i + 1) + '</span><span class="prop" aria-label="Proposition">' +
+      c.g.map((v) => fem
+        ? '<span class="dotw"><span class="dot" style="background:' + COLORS[v].hex + '"></span><small>' + COLORS[v].name + '</small></span>'
+        : '<span class="cell">' + v + '</span>').join('') +
+      '</span><span class="res">' + Core.clueLabel(c.t, c.w, fem) + '</span></li>').join('');
+  }
+
+
+  /** Dessin SVG du cadenas, avec n cases. */
+  function buildLock(n) {
+    const sw = 54, gap = 10, pad = 24;
+    const bodyW = n * sw + (n - 1) * gap + 2 * pad, bodyX = 10, W = bodyW + 20;
+    const bodyTop = 130, bodyH = 150, H = bodyTop + bodyH + 8;
+    const cx = W / 2, half = Math.min(bodyW * 0.6, 200) / 2, legTop = bodyTop - 26, ry = 66;
+    const L = cx - half, R = cx + half;
+    let s = '<defs><linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd24a"/><stop offset="1" stop-color="#e09a00"/></linearGradient>' +
+      '<linearGradient id="gSteel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8d99ae"/><stop offset=".5" stop-color="#e9edf3"/><stop offset="1" stop-color="#7a869b"/></linearGradient></defs>';
+    // Anse (dessinée avant le corps pour que les pieds passent derrière)
+    s += '<g class="shackle" style="transform-origin:' + R + 'px ' + (bodyTop + 10) + 'px">' +
+      '<path d="M' + L + ' ' + (bodyTop + 16) + ' V' + legTop + ' A' + half + ' ' + ry + ' 0 0 1 ' + R + ' ' + legTop + ' V' + (bodyTop + 16) + '" fill="none" stroke="#3d4659" stroke-width="24" stroke-linecap="round"/>' +
+      '<path d="M' + L + ' ' + (bodyTop + 16) + ' V' + legTop + ' A' + half + ' ' + ry + ' 0 0 1 ' + R + ' ' + legTop + ' V' + (bodyTop + 16) + '" fill="none" stroke="url(#gSteel)" stroke-width="17" stroke-linecap="round"/></g>';
+    // Corps
+    s += '<rect x="' + bodyX + '" y="' + bodyTop + '" width="' + bodyW + '" height="' + bodyH + '" rx="22" fill="url(#gBody)" stroke="#3d2c00" stroke-width="4"/>' +
+      '<rect x="' + (bodyX + 8) + '" y="' + (bodyTop + 8) + '" width="' + (bodyW - 16) + '" height="10" rx="5" fill="#fff" opacity=".35"/>';
+    // Cases
+    for (let i = 0; i < n; i++) {
+      const x = bodyX + pad + i * (sw + gap), y = bodyTop + 30;
+      s += '<rect class="slot" data-i="' + i + '" x="' + x + '" y="' + y + '" width="' + sw + '" height="66" rx="10" fill="#fff" stroke="#3d2c00" stroke-width="3"/>' +
+        '<text class="slotTxt" data-i="' + i + '" x="' + (x + sw / 2) + '" y="' + (y + 46) + '" text-anchor="middle" font-size="38" font-weight="800" font-family="system-ui,Arial" fill="#14213d"></text>';
+    }
+    // Trou de serrure
+    s += '<circle cx="' + cx + '" cy="' + (bodyTop + bodyH - 36) + '" r="9" fill="#3d2c00"/><rect x="' + (cx - 4) + '" y="' + (bodyTop + bodyH - 36) + '" width="8" height="20" rx="3" fill="#3d2c00"/>';
+    const svg = $('#lockSvg');
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.setAttribute('class', '');
+    svg.innerHTML = '<g id="lockAll">' + s + '</g>';
+  }
+
+  /** Pavé : chiffres (7 8 9 / 4 5 6 / 1 2 3 / 0) ou palette de 6 couleurs. */
+  function renderPad() {
+    const p = state.puzzle;
+    if (isColors(p)) {
+      $('#pad').innerHTML = COLORS.map((c, v) => '<button class="key color" data-v="' + v + '" aria-label="' + c.name + '">' +
+        '<span class="sw" style="background:' + c.hex + '"></span>' + c.name + '</button>').join('') +
+        '<button id="btnOpen" class="key open wide">🔓 Ouvrir</button>';
+    } else {
+      $('#pad').innerHTML = [7, 8, 9, 4, 5, 6, 1, 2, 3, 0].map((d) =>
+        '<button class="key' + (d === 0 ? ' zero' : '') + '" data-v="' + d + '">' + d + '</button>').join('') +
+        '<button id="btnOpen" class="key open">🔓 Ouvrir</button>';   // dans la case libre à droite du 0
+    }
+  }
+  $('#pad').addEventListener('click', (e) => {
+    if (e.target.closest('#btnOpen')) { openNow(); return; }
+    const b = e.target.closest('[data-v]'); if (b) press(+b.dataset.v);
+  });
+
+  /** Met à jour cases du cadenas, touches et boutons. */
+  function updateUI() {
+    const p = state.puzzle, n = typeOf(p).n, fem = isColors(p);
+    document.querySelectorAll('#lockSvg .slot').forEach((r) => {
+      const i = +r.dataset.i, v = state.input[i];
+      r.setAttribute('fill', v === undefined ? '#fff' : (fem ? COLORS[v].hex : '#fff'));
+      r.classList.toggle('active', !state.solved && !state.busy && i === state.input.length);
+    });
+    document.querySelectorAll('#lockSvg .slotTxt').forEach((t) => {
+      const v = state.input[+t.dataset.i];
+      t.textContent = v === undefined ? '' : (fem ? COLORS[v].key : String(v));
+      t.setAttribute('fill', v !== undefined && fem ? COLORS[v].text : '#14213d');
+      t.setAttribute('font-size', fem ? '24' : '38');
+    });
+    const full = state.input.length >= n, frozen = state.busy || state.solved;
+    document.querySelectorAll('#pad .key[data-v]').forEach((k) => { k.disabled = frozen || full || state.input.includes(+k.dataset.v); });
+    $('#btnBack').disabled = frozen || state.input.length === 0;
+    $('#btnClear').disabled = frozen || state.input.length === 0;
+    $('#btnOpen').disabled = frozen || !full;
+  }
+
+  function setMsg(text, cls) { const m = $('#msg'); m.textContent = text; m.className = 'msg ' + (cls || ''); }
+
+  function press(v) {
+    const n = typeOf(state.puzzle).n;
+    if (state.busy || state.solved || state.input.length >= n || state.input.includes(v)) return;
+    state.input.push(v);
+    setMsg(state.input.length < n ? '' : 'Vérification…', '');
+    updateUI();
+    if (state.input.length === n) { state.busy = true; updateUI(); setTimeout(validate, 350); }   // validation automatique
+  }
+  function backspace() { if (state.busy || state.solved) return; state.input.pop(); setMsg('', ''); updateUI(); }
+  function clearAll() { if (state.busy || state.solved) return; state.input = []; setMsg('', ''); updateUI(); }
+  $('#btnBack').addEventListener('click', backspace);
+  $('#btnClear').addEventListener('click', clearAll);
+  function openNow() { if (state.input.length === typeOf(state.puzzle).n && !state.solved && !state.busy) { state.busy = true; updateUI(); validate(); } }
+
+  const ENCOURAGE = [
+    'Pas encore ! Reprends les indices un par un.',
+    'Presque ? Vérifie ton code avec CHAQUE indice.',
+    'Courage ! Commence par l\'indice « Rien n\'est bon » : il élimine beaucoup.',
+    'Raté, mais tu progresses. Élimine d\'abord ce qui est impossible.',
+    'Pas tout à fait. Regarde bien les « bien placés ».',
+    'Essaie encore : un bon détective vérifie tout !'
+  ];
+
+  /** Vérifie le code saisi (comparaison d'empreintes : la solution n'est jamais en clair). */
+  function validate() {
+    const svg = $('#lockSvg');
+    if (Core.codeHash(state.input) === state.puzzle.h) return success();
+    state.tries++;
+    $('#tries').textContent = state.tries;
+    setMsg(ENCOURAGE[(state.tries - 1) % ENCOURAGE.length], 'bad');
+    svg.classList.add('shake', 'wrong');
+    setTimeout(() => {
+      svg.classList.remove('shake', 'wrong');
+      state.input = []; state.busy = false; updateUI();
+    }, 900);
+  }
+
+  function success() {
+    state.solved = true; state.busy = false;
+    const time = stopTimer();
+    $('#lockSvg').classList.add('open');
+    setMsg('🎉 Cadenas ouvert !', 'good');
+    confetti();
+    if (state.mode === 'parcours') {
+      const id = state.puzzle.id, old = progress[id];
+      if (!old || state.tries < old.tries) progress[id] = { tries: state.tries, time: time };
+      store.set('progress', progress);
+      renderProgress();
+    }
+    updateUI();
+    // Panneau « suite »
+    const nb = $('#nextBox');
+    let html = '<p>' + (state.tries === 0 ? 'Du premier coup, bravo !' : 'Ouvert après ' + state.tries + ' essai' + (state.tries > 1 ? 's' : '') + ' raté' + (state.tries > 1 ? 's' : '') + '.') +
+      (state.timerOn ? ' Temps : ' + fmt(time) + '.' : '') + '</p>';
+    if (state.mode === 'parcours') {
+      const nextIdx = state.levelIndex + 1;
+      const left = LEVELS.filter((l) => !progress[l.id]).length;   // cadenas encore fermés
+      if (nextIdx < LEVELS.length) html += '<button class="btn ok" data-next="lvl" style="font-size:1.15rem">Niveau suivant →</button>';
+      else if (left === 0) html += '<p><b>🏆 Parcours terminé ! Les 6 cadenas sont ouverts.</b></p><button class="btn ok" data-next="home">Retour à l\'accueil</button>';
+      else html += '<p><b>Dernier niveau ouvert ! Il te reste ' + left + ' cadenas fermé' + (left > 1 ? 's' : '') + '.</b></p><button class="btn ok" data-next="home">Retour à l\'accueil</button>';
+    } else if (state.mode === 'defi') {
+      html += '<div class="row-btns"><button class="btn ok" data-next="defi">Un autre défi</button><button class="btn" data-next="home">Accueil</button></div>';
+    } else {
+      html += '<button class="btn ok" data-next="prof">Retour au mode professeur</button>';
+    }
+    nb.innerHTML = html; nb.hidden = false; $('#actions').hidden = true; $('#pad').hidden = true;
+  }
+  $('#nextBox').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-next]'); if (!b) return;
+    const what = b.dataset.next;
+    if (what === 'lvl') openLevel(state.levelIndex + 1);
+    else if (what === 'defi') startDefi(state.puzzle.type, Math.random().toString(36).slice(2, 7));
+    else if (what === 'prof') openProf();
+    else goHome();
+  });
+
+  function goHome() { renderHome(); show('home'); }
+  $('#btnHome').addEventListener('click', goHome);
+
+  /* Clavier physique : chiffres, R O J V B N, Retour arrière, Échap, Entrée */
+  document.addEventListener('keydown', (e) => {
+    if ($('#gameScreen').hidden || !$('#modal').hidden || !state.puzzle) return;
+    const k = e.key;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // Les touches gérées par le jeu n'ont pas d'action par défaut (sinon Entrée « re-clique » le dernier bouton)
+    if (isColors(state.puzzle)) {
+      const i = COLORS.findIndex((c) => c.key === k.toUpperCase());
+      if (i !== -1) { e.preventDefault(); press(i); return; }
+    } else if (/^[0-9]$/.test(k)) { e.preventDefault(); press(+k); return; }
+    if (k === 'Backspace') { e.preventDefault(); backspace(); }
+    else if (k === 'Escape') { e.preventDefault(); clearAll(); }
+    else if (k === 'Enter') { e.preventDefault(); openNow(); }
+  });
+
+  /* ---------- Chronomètre (optionnel) ---------- */
+  const fmt = (ms) => { const s = Math.floor(ms / 1000); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+  function startTimer() {
+    stopTimer();
+    $('#timer').hidden = !state.timerOn;
+    state.t0 = 0;
+    if (!state.timerOn) return;
+    state.t0 = Date.now(); $('#timer').textContent = '⏱ 00:00';
+    state.timerId = setInterval(() => { $('#timer').textContent = '⏱ ' + fmt(Date.now() - state.t0); }, 500);
+  }
+  function stopTimer() { if (state.timerId) clearInterval(state.timerId); state.timerId = null; return state.t0 ? Date.now() - state.t0 : 0; }
+
+  /* ---------- Confettis ---------- */
+  let confettiRun = 0;
+  function stopConfetti() { confettiRun++; const cv = $('#confetti'); cv.getContext('2d').clearRect(0, 0, cv.width, cv.height); }
+  function confetti() {
+    const run = ++confettiRun;
+    const cv = $('#confetti'), ctx = cv.getContext('2d');
+    cv.width = innerWidth; cv.height = innerHeight;
+    const cols = ['#e3262e', '#f58a07', '#ffd400', '#22a046', '#1e63d6', '#8e44ad'];
+    const parts = Array.from({ length: 170 }, () => ({
+      x: innerWidth / 2 + (Math.random() - .5) * 200, y: innerHeight * .35,
+      vx: (Math.random() - .5) * 14, vy: -Math.random() * 14 - 4, r: Math.random() * 6 + 4,
+      a: Math.random() * 6, va: (Math.random() - .5) * .3, c: cols[Math.floor(Math.random() * cols.length)]
+    }));
+    const t0 = performance.now();
+    (function frame(now) {
+      if (run !== confettiRun) return;          // une autre animation / un autre écran a pris le relais
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const p of parts) {
+        p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+        ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a); ctx.fillStyle = p.c; ctx.fillRect(-p.r, -p.r / 2, p.r * 2, p.r); ctx.restore();
+      }
+      if (now - t0 < 3000) requestAnimationFrame(frame); else ctx.clearRect(0, 0, cv.width, cv.height);
+    })(t0);
+  }
+
+  /* =================== MODE PROFESSEUR =================== */
+  const profHash = () => store.get('profHash', DEFAULT_PROF_HASH);
+  $('#btnProf').addEventListener('click', () => { $('#profErr').textContent = ''; $('#profCode').value = ''; $('#modal').hidden = false; $('#profCode').focus(); });
+  $('#profCancel').addEventListener('click', () => { $('#modal').hidden = true; });
+  $('#profForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (Core.hashString('prof:' + $('#profCode').value) === profHash()) { $('#modal').hidden = true; openProf(); }
+    else $('#profErr').textContent = 'Code incorrect.';
+  });
+  $('#btnProfHome').addEventListener('click', goHome);
+
+  /** Affichage compact d'un code (chips). */
+  function chips(code, type) {
+    const fem = TYPES[type].kind === 'colors';
+    return '<span class="chips">' + code.map((v) => fem
+      ? '<span class="chip c" title="' + COLORS[v].name + '" style="background:' + COLORS[v].hex + '"></span>'
+      : '<span class="chip">' + v + '</span>').join('') + '</span>';
+  }
+  /** Solution retrouvée par force brute (elle n'est stockée nulle part en clair). */
+  function solutionOf(p) { const T = typeOf(p); return Core.solve(p.clues, T.k, T.n); }
+
+  function openProf() {
+    show('profScreen');
+    const rows = LEVELS.map((l, i) => {
+      const sol = solutionOf(l);
+      const names = isColors(l) ? ' <small>' + sol[0].map((v) => COLORS[v].name).join(' – ') + '</small>' : '';
+      return '<tr><td><b>' + l.id + '</b></td><td>' + esc(l.name) + '</td><td>' + l.clues.length + '</td>' +
+        '<td class="sol">' + chips(sol[0], l.type) + names + (sol.length !== 1 ? ' ⚠️' : '') + '</td>' +
+        '<td><button class="btn small" data-play="lvl" data-i="' + i + '">Jouer</button></td></tr>';
+    }).join('');
+    $('#profBody').innerHTML =
+      '<div class="panel"><h2>Les 6 niveaux du parcours</h2>' +
+      '<table><thead><tr><th>N°</th><th>Niveau</th><th>Indices</th><th>Solution</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="row-btns" style="margin-top:10px"><button class="btn primary" data-print="levels">🖨 Imprimer les 6 niveaux</button></div><p class="note printMsg" style="color:var(--bad)"></p></div>' +
+
+      '<div class="panel"><h2>Générer un lot d\'énigmes</h2>' +
+      '<div class="row-btns" style="align-items:flex-end">' +
+      '<label class="field">Type<select id="genType">' + Object.keys(TYPES).map((k) => '<option value="' + k + '"' + (k === state.profBatchType ? ' selected' : '') + '>' + TYPES[k].label + '</option>').join('') + '</select></label>' +
+      '<label class="field">Nombre<input id="genCount" type="number" min="1" max="20" value="6" style="width:90px"></label>' +
+      '<label class="field">Graine (facultative)<input id="genSeed" type="text" placeholder="ex. 6eB-lundi" style="width:170px"></label>' +
+      '<button id="genGo" class="btn primary">Générer</button></div>' +
+      '<p class="note">Chaque énigme est vérifiée : solution unique et aucun indice superflu. Même type + même graine = même énigme (lien à partager ci-dessous).</p>' +
+      '<div id="genOut"></div></div>' +
+
+      '<div class="panel"><h2>Changer le code professeur</h2><div class="row-btns" style="align-items:flex-end">' +
+      '<label class="field">Nouveau code<input id="newCode" type="password" autocomplete="new-password"></label>' +
+      '<label class="field">Confirmer<input id="newCode2" type="password" autocomplete="new-password"></label>' +
+      '<button id="saveCode" class="btn">Enregistrer</button></div><p id="codeMsg" class="note"></p>' +
+      '<p class="note">Le nouveau code est mémorisé sur ce navigateur uniquement ; les autres appareils gardent le code par défaut.</p></div>';
+    renderBatch();
+  }
+
+  function renderBatch() {
+    const out = $('#genOut'); if (!out) return;
+    if (!state.batch.length) { out.innerHTML = ''; return; }
+    const base = location.href.split('?')[0].split('#')[0];
+    out.innerHTML = '<table><thead><tr><th>N°</th><th>Graine</th><th>Indices</th><th>Solution</th><th></th></tr></thead><tbody>' +
+      state.batch.map((p, i) => {
+        const sol = solutionOf(p);
+        return '<tr><td><b>' + (i + 1) + '</b></td><td>' + esc(p.seed) + '<div class="url">' + esc(base + '?type=' + p.type + '&seed=' + encodeURIComponent(p.seed)) + '</div></td>' +
+          '<td>' + p.clues.length + '</td><td class="sol">' + chips(sol[0], p.type) + (sol.length !== 1 ? ' ⚠️' : '') + '</td>' +
+          '<td><button class="btn small" data-play="batch" data-i="' + i + '">Jouer</button></td></tr>';
+      }).join('') + '</tbody></table>' +
+      '<div class="row-btns" style="margin-top:10px"><button class="btn primary" data-print="batch">🖨 Imprimer ce lot</button></div><p class="note printMsg" style="color:var(--bad)"></p>';
+  }
+
+  $('#profBody').addEventListener('click', (e) => {
+    const t = e.target;
+    const play = t.closest('[data-play]');
+    if (play) {
+      const i = +play.dataset.i;
+      if (play.dataset.play === 'lvl') openPuzzle(LEVELS[i], 'prof', i); else openPuzzle(state.batch[i], 'prof', -1);
+      return;
+    }
+    const pr = t.closest('[data-print]');
+    if (pr) { printPuzzles(pr.dataset.print === 'levels' ? LEVELS : state.batch, pr.dataset.print === 'levels'); return; }
+    if (t.id === 'genGo') {
+      const type = $('#genType').value, count = Math.max(1, Math.min(20, +$('#genCount').value || 1));
+      const base = ($('#genSeed').value.trim() || Math.random().toString(36).slice(2, 7)).replace(/\s+/g, '-');
+      state.profBatchType = type;
+      t.disabled = true; t.textContent = 'Génération…';
+      setTimeout(() => {
+        try { state.batch = Array.from({ length: count }, (_, i) => Core.generate(type, base + '-' + (i + 1))); }
+        catch (err) { state.batch = []; $('#genOut').textContent = err.message; t.disabled = false; t.textContent = 'Générer'; return; }
+        t.disabled = false; t.textContent = 'Générer'; renderBatch();
+      }, 30);
+    }
+    if (t.id === 'saveCode') {
+      const a = $('#newCode').value, b = $('#newCode2').value;
+      if (a.length < 4) { $('#codeMsg').textContent = 'Au moins 4 caractères.'; return; }
+      if (a !== b) { $('#codeMsg').textContent = 'Les deux saisies diffèrent.'; return; }
+      store.set('profHash', Core.hashString('prof:' + a));
+      $('#codeMsg').textContent = 'Nouveau code enregistré.'; $('#newCode').value = $('#newCode2').value = '';
+    }
+  });
+
+  /* ---------- Impression A4 : énoncé + indices + « Mon code » (sans solution) ---------- */
+  const EMBEDDED = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+  function printPuzzles(list, isLevels) {
+    if (EMBEDDED) {   // l'aperçu en ligne interdit window.print() : on le dit plutôt que de ne rien faire
+      document.querySelectorAll('.printMsg').forEach((m) => {
+        m.textContent = 'Impression impossible dans cet aperçu en ligne : ouvrez le fichier index.html directement dans un navigateur pour imprimer.';
+      });
+      return;
+    }
+    $('#printArea').innerHTML = list.map((p, i) => {
+      const T = typeOf(p), fem = T.kind === 'colors', unit = fem ? 'couleurs' : 'chiffres', e = fem ? 'e' : '';
+      const title = isLevels ? 'Niveau ' + p.id + ' — ' + p.name.split(' · ')[0] + ' (' + T.label + ')' : 'Énigme ' + (i + 1) + ' — cadenas à ' + T.label;
+      const rows = p.clues.map((c, j) => '<tr><td class="n">' + (j + 1) + '</td><td><div class="pcells">' +
+        c.g.map((v) => fem ? '<span class="pd"><i style="background:' + COLORS[v].hex + '"></i><small>' + COLORS[v].name + '</small></span>'
+                           : '<span class="pc">' + v + '</span>').join('') +
+        '</div></td><td class="r">' + Core.clueLabel(c.t, c.w, fem) + '</td></tr>').join('');
+      const boxes = Array.from({ length: T.n }, () => '<span class="pc' + (fem ? ' round' : '') + '"></span>').join('');
+      return '<section class="sheet"><h2>' + esc(title) + '<small>Cadenas à déduction</small></h2>' +
+        '<p class="prule">Trouve le <b>code secret de ' + T.n + ' ' + unit + '</b> du cadenas. Les ' + unit + ' du code sont <b>' + (fem ? 'TOUTES DIFFÉRENTES' : 'TOUS DIFFÉRENTS') + '</b>.</p>' +
+        '<ul><li><b>Bien placé' + e + '</b> = ' + (fem ? 'la bonne couleur' : 'le bon chiffre') + ' à la bonne case.</li><li><b>Mal placé' + e + '</b> = ' + (fem ? 'la couleur' : 'le chiffre') + ' est dans le code, mais à une autre case.</li></ul>' +
+        '<table class="ptab">' + rows + '</table>' +
+        '<div class="pmy">Mon code : ' + boxes + '</div>' + '</section>';
+    }).join('');
+    window.print();
+  }
+  window.addEventListener('afterprint', () => { $('#printArea').innerHTML = ''; });
+
+  /* =================== DÉMARRAGE =================== */
+  renderHome();
+  const params = new URLSearchParams(location.search);
+  if (params.get('seed')) {                       // ?type=d4&seed=abc → énigme reproductible
+    const type = TYPES[params.get('type')] ? params.get('type') : 'd4';
+    startDefi(type, params.get('seed'));
+  } else show('home');
+})();
+</script>
+</body>
+</html>
